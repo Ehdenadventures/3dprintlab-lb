@@ -130,7 +130,7 @@ export async function saveHomeAction(h: HomeSettings): Promise<{ error?: string;
 
 export async function savePostAction(p: PostInput): Promise<{ error?: string }> {
   await requireAdmin();
-  if (!/^https?:\/\//.test(p.image)) return { error: "Add the post picture first." };
+  if (!/^https?:\/\//.test(p.image)) return { error: "Add the post picture or video first." };
   const known = new Set((await getProducts({ includeHidden: true })).map((x) => x.id));
   const product_ids = [...new Set(p.product_ids.map(String))].filter((id) => known.has(id)).slice(0, 30);
   if (!product_ids.length) return { error: "Pick at least one product that appears in the post." };

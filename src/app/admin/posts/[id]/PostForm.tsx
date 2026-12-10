@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Post } from "@/lib/types";
+import PostMedia from "@/components/PostMedia";
 import { createUploadUrl, deletePostAction, savePostAction } from "../../actions";
 
 type P = { id: string; name: string; image?: string; active: boolean };
@@ -25,14 +26,16 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
   async function upload(file: File | undefined) {
     if (!file) return;
     setError("");
-    setBusy("Uploading picture...");
+    if (file.size > 50 * 1024 * 1024) { setError(`${file.name} is over 50 MB. Export the video smaller (1080p is plenty) and try again.`); return; }
+    const video = file.type.startsWith("video") || /\.(mp4|webm|mov|m4v)$/i.test(file.name);
+    setBusy(video ? "Uploading video... (a big video can take a minute)" : "Uploading picture...");
     const res = await createUploadUrl(file.name, "posts");
     if ("error" in res) { setError(res.error); setBusy(""); return; }
     const body = new FormData();
     body.append("cacheControl", "31536000");
     body.append("", file);
     const put = await fetch(res.uploadUrl, { method: "PUT", body, headers: { "x-upsert": "false" } });
-    if (!put.ok) setError(`Upload failed (${put.status}).`);
+    if (!put.ok) setError(put.status === 413 ? `${file.name} is too big for the storage. Export it smaller and try again.` : `Upload failed (${put.status}).`);
     else setImage(res.publicUrl);
     setBusy("");
   }
@@ -63,21 +66,21 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
       </div>
 
       <fieldset className="rounded-2xl border border-line bg-surface p-4">
-        <legend className="px-1 text-sm font-semibold text-ink-2">1. Picture</legend>
-        <p className="mb-3 text-xs text-ink-3">Use the same picture you post on Instagram (for a carousel, the first slide).</p>
+        <legend className="px-1 text-sm font-semibold text-ink-2">1. Picture or video</legend>
+        <p className="mb-3 text-xs text-ink-3">Use the same picture or Reel video you post on Instagram (for a carousel, the first slide). A video plays silently on the website. Up to 50 MB; MP4 works best.</p>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div className="aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-line bg-surface-2">
-            {image ? <img src={image} alt="" className="h-full w-full object-cover" /> : <div className="layers h-full w-full" />}
+            {image ? <PostMedia src={image} alt="" className="h-full w-full object-cover" /> : <div className="layers h-full w-full" />}
           </div>
           <div className="flex flex-1 flex-col gap-2">
             {uploads && (
               <label className="btn cursor-pointer">
-                {image ? "Change picture" : "Upload picture"}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+                {image ? "Change picture or video" : "Upload picture or video"}
+                <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
               </label>
             )}
             <div className="flex gap-2">
-              <input className="input flex-1" placeholder="...or paste an image URL" value={url} onChange={(e) => setUrl(e.target.value)} />
+              <input className="input flex-1" placeholder="...or paste an image or video URL" value={url} onChange={(e) => setUrl(e.target.value)} />
               <button type="button" className="btn" onClick={() => { if (/^https?:\/\//.test(url)) { setImage(url); setUrl(""); setError(""); } }}>Use</button>
             </div>
             {busy && <p className="text-sm text-ink-2">{busy}</p>}
