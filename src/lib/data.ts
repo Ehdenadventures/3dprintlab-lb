@@ -334,7 +334,32 @@ export async function getPosts(opts: { includeHidden?: boolean } = {}): Promise<
     rows = (data ?? []).map(normalizePost);
   }
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // The order set in admin > Instagram posts. Posts not in it yet (new ones) go first, newest first.
+  const order = await getPostOrder();
+  if (order.length) {
+    const at = (id: string) => order.indexOf(id);
+    rows.sort((a, b) => {
+      const ia = at(a.id), ib = at(b.id);
+      if (ia < 0 || ib < 0) return ia < 0 && ib < 0 ? 0 : ia < 0 ? -1 : 1;
+      return ia - ib;
+    });
+  }
   return opts.includeHidden ? rows : rows.filter((p) => p.active);
+}
+
+const cleanPostOrder = (raw: unknown): string[] =>
+  Array.isArray(raw) ? [...new Set(raw.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 64)))].slice(0, 300) : [];
+
+const getPostOrder = async () => cleanPostOrder(await getSetting("post_order"));
+
+/** Moves a post one place up (-1) or down (+1) on the /ig page. */
+export async function movePost(id: string, dir: -1 | 1) {
+  const ids = (await getPosts({ includeHidden: true })).map((p) => p.id);
+  const i = ids.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  await saveSetting("post_order", ids);
 }
 
 export async function getPostByNumber(n: number, opts: { includeHidden?: boolean } = {}) {
