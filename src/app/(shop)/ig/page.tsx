@@ -1,46 +1,82 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import type { Metadata } from "next";
-import { InstagramIcon } from "@/components/Icons";
-import { getPosts } from "@/lib/data";
-import { site } from "@/lib/site";
+import Logo from "@/components/Logo";
+import { InstagramIcon, WhatsAppIcon } from "@/components/Icons";
+import { getPosts, getProducts } from "@/lib/data";
+import { priceLabel } from "@/lib/stock";
+import { instagramUrl, site, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Shop our Instagram",
-  description: `Shop the 3D printed items from our Instagram @${site.instagram}. Tap a post to order, cash on delivery all over Lebanon.`,
+  description: `Shop the 3D printed items from our Instagram @${site.instagram}. Tap a video or post to order, cash on delivery all over Lebanon.`,
   alternates: { canonical: "/ig" },
 };
 
+/** The page the Instagram bio links to: one big card per Reel or post, in the order set in admin. */
 export default async function InstagramShop() {
-  const posts = await getPosts();
+  const [posts, products] = await Promise.all([getPosts(), getProducts()]);
+  const cards = posts
+    .map((post) => {
+      const items = post.product_ids.map((id) => products.find((p) => p.id === id)).filter((p) => !!p);
+      if (!items.length) return null;
+      // One product: go straight to its page. Several: the post's page lists them.
+      const one = items.length === 1 ? items[0] : null;
+      return {
+        id: post.id,
+        image: post.image,
+        title: post.title || one?.name || "Shop this post",
+        sub: one ? priceLabel(one) : `${items.length} items`,
+        href: one ? `/p/${one.slug}` : `/ig/${post.number}`,
+      };
+    })
+    .filter((c) => !!c);
+  const wa = whatsappLink("Hi 3D PrintLab LB, I saw your Instagram and I have a question");
+
   return (
-    <div className="mx-auto max-w-3xl pt-8">
-      <div className="text-center">
-        <h1 className="text-3xl font-extrabold tracking-tight">Shop our Instagram</h1>
-        <p className="mt-2 text-ink-2">Tap a post to see and order the items in it.</p>
-        {site.instagram && (
-          <a href={`https://instagram.com/${site.instagram}`} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent">
-            <InstagramIcon className="h-4 w-4" /> @{site.instagram}
+    <div className="mx-auto max-w-xl pt-6 pb-10">
+      <div className="flex flex-col items-center text-center">
+        <Logo height={30} />
+        <p className="mt-2 text-sm text-ink-2">{site.tagline}. Cash on delivery all over Lebanon.</p>
+        <a href={instagramUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-accent">
+          <InstagramIcon className="h-4 w-4" /> @{site.instagram}
+        </a>
+      </div>
+
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <Link href="/" className="btn btn-primary w-full justify-center">Shop all products</Link>
+        {wa ? (
+          <a href={wa} target="_blank" rel="noopener noreferrer" className="btn w-full justify-center gap-2 hover:brightness-105" style={{ background: "#25D366", borderColor: "#25D366", color: "#fff" }}>
+            <WhatsAppIcon className="h-5 w-5" /> WhatsApp us
           </a>
+        ) : (
+          <Link href="/custom" className="btn w-full justify-center">Custom order</Link>
         )}
       </div>
-      {posts.length ? (
-        <div className="mt-6 grid grid-cols-3 gap-1 sm:gap-2">
-          {posts.map((p) => (
-            <Link key={p.id} href={`/ig/${p.number}`} className="group relative aspect-square overflow-hidden bg-surface-2 sm:rounded-lg">
-              <img src={p.image} alt={p.title || "Instagram post"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-              <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/60 px-2 py-0.5 text-xs font-semibold text-white">
-                {p.product_ids.length} item{p.product_ids.length === 1 ? "" : "s"}
-              </span>
+
+      <h1 className="mt-7 text-center text-lg font-bold">Seen it in our videos? Tap to order</h1>
+      {cards.length ? (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {cards.map((c) => (
+            <Link key={c.id} href={c.href} className="group overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink-3">
+              <div className="aspect-[4/5] overflow-hidden bg-surface-2">
+                <img src={c.image} alt={c.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              </div>
+              <div className="p-3">
+                <p className="line-clamp-2 font-semibold leading-snug">{c.title}</p>
+                <p className="mt-0.5 text-sm text-ink-3">{c.sub}</p>
+                <span className="mt-2 block rounded-full bg-accent py-1.5 text-center text-sm font-semibold text-accent-ink">Shop now</span>
+              </div>
             </Link>
           ))}
         </div>
       ) : (
-        <p className="mt-10 text-center text-ink-2">New posts are coming soon.</p>
+        <p className="mt-6 text-center text-ink-2">New videos are coming soon.</p>
       )}
-      <div className="mt-8 text-center">
-        <Link href="/" className="btn">Browse all products</Link>
+
+      <div className="mt-6 grid gap-2">
+        <Link href="/custom" className="btn w-full justify-center">Want something custom? Ask us</Link>
       </div>
     </div>
   );

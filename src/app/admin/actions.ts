@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, login, logout } from "@/lib/auth";
 import {
-  deleteCategory, deletePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
+  deleteCategory, deletePost, movePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
   takeStock, updateOrder, saveBanner, saveHome,
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
@@ -144,6 +144,15 @@ export async function savePostAction(p: PostInput): Promise<{ error?: string }> 
   }
   refreshShop();
   redirect("/admin/posts");
+}
+
+export async function movePostAction(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  const dir = fd.get("dir") === "up" ? -1 : 1;
+  await movePost(id, dir);
+  refreshShop();
+  revalidatePath("/admin/posts");
 }
 
 export async function deletePostAction(id: string) {
