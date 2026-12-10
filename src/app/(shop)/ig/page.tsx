@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import type { Metadata } from "next";
 import Logo from "@/components/Logo";
+import PostMedia from "@/components/PostMedia";
 import { InstagramIcon, WhatsAppIcon } from "@/components/Icons";
 import { getPosts, getProducts } from "@/lib/data";
 import { priceLabel } from "@/lib/stock";
@@ -61,7 +61,7 @@ export default async function InstagramShop() {
           {cards.map((c) => (
             <Link key={c.id} href={c.href} className="group overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink-3">
               <div className="aspect-[4/5] overflow-hidden bg-surface-2">
-                <img src={c.image} alt={c.title} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                <PostMedia src={c.image} alt={c.title} lazy className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               </div>
               <div className="p-3">
                 <p className="line-clamp-2 font-semibold leading-snug">{c.title}</p>

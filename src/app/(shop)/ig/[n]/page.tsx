@@ -1,8 +1,8 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import ProductCard from "@/components/ProductCard";
+import PostMedia, { isVideoUrl } from "@/components/PostMedia";
 import { getPostByNumber, getProducts } from "@/lib/data";
 
 export const revalidate = 60;
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: post.title || "Shop this post",
     description: post.caption ? post.caption.slice(0, 160) : undefined,
     alternates: { canonical: `/ig/${post.number}` },
-    openGraph: { images: [post.image] },
+    openGraph: isVideoUrl(post.image) ? { videos: [post.image] } : { images: [post.image] },
   };
 }
 
@@ -35,7 +35,7 @@ export default async function ShopPost({ params }: Props) {
       <Link href="/ig" className="text-sm text-ink-3 hover:text-ink">← All posts</Link>
       <div className="mt-4 grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="md:sticky md:top-24 md:self-start">
-          <img src={post.image} alt={post.title || "Instagram post"} className="aspect-square w-full rounded-2xl border border-line object-cover" />
+          <PostMedia src={post.image} alt={post.title || "Instagram post"} className="aspect-square w-full rounded-2xl border border-line object-cover" />
         </div>
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">{post.title || "Shop this post"}</h1>

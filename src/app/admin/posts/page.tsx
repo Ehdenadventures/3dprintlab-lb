@@ -1,10 +1,10 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { getPosts, getProducts } from "@/lib/data";
 import { site } from "@/lib/site";
 import AdminNav from "../AdminNav";
 import CopyLink from "./CopyLink";
+import PostMedia from "@/components/PostMedia";
 import { movePostAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function PostsAdmin() {
           {posts.map((p, i) => (
             <div key={p.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
               <Link href={`/admin/posts/${p.id}`} className="block aspect-square bg-surface-2">
-                {p.image && <img src={p.image} alt="" className="h-full w-full object-cover" />}
+                {p.image && <PostMedia src={p.image} alt="" className="h-full w-full object-cover" />}
               </Link>
               <div className="space-y-1 p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
