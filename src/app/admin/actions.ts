@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { requireAdmin, login, logout } from "@/lib/auth";
 import {
   deleteCategory, deletePost, movePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
-  takeStock, updateOrder, saveBanner, saveHome,
+  takeStock, updateOrder, saveBanner, saveHome, createOrder, getProductById,
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
-import { cleanMaterials, cleanVariants } from "@/lib/stock";
-import { ORDER_STATUSES, type BannerSettings, type Media, type Material, type OrderStatus, type Variant } from "@/lib/types";
+import { cleanMaterials, cleanVariants, unitPrice } from "@/lib/stock";
+import { ORDER_SOURCES, ORDER_STATUSES, type BannerSettings, type Media, type Material, type OrderItem, type OrderSource, type OrderStatus, type Variant } from "@/lib/types";
 import { sendToWakilni } from "@/lib/wakilni";
 import type { HomeSettings } from "@/lib/home";
 import type { SeoText } from "@/lib/seo";
@@ -206,6 +206,79 @@ export async function setOrderStatusAction(fd: FormData) {
   }
   await updateOrder(o.id, { status });
   refreshShop();
+}
+
+/** Ticks one line of an order as printed (or not), and moves the order along with it. */
+export async function toggleItemPrintedAction(fd: FormData) {
+  await requireAdmin();
+  const o = await getOrder(String(fd.get("id")));
+  const k = Number(fd.get("item"));
+  if (!o || !o.items[k]) return;
+  const items = o.items.map((i, n) => (n === k ? { ...i, printed: !i.printed } : i));
+  const done = items.filter((i) => i.printed).length;
+  let status = o.status;
+  if (["new", "confirmed", "printing"].includes(o.status) && done === items.length) status = "printed";
+  else if (["new", "confirmed"].includes(o.status) && done > 0) status = "printing";
+  else if (o.status === "printed" && done < items.length) status = "printing";
+  await updateOrder(o.id, status === o.status ? { items } : { items, status });
+  revalidatePath("/admin");
+}
+
+export type ManualOrderInput = {
+  source: string;
+  name: string;
+  phone: string;
+  city: string;
+  address: string;
+  notes: string;
+  delivery_fee: number;
+  /** product_id empty = a custom line typed by hand. */
+  items: { product_id: string; name: string; qty: number; price: number; colour: string; material: string; personalization: string }[];
+};
+
+/** An order taken on WhatsApp, Instagram, Facebook or in person, typed in by hand. */
+export async function addOrderAction(input: ManualOrderInput): Promise<{ error?: string; number?: number }> {
+  await requireAdmin();
+  const t = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
+  const source = (ORDER_SOURCES as readonly string[]).includes(input.source) ? (input.source as OrderSource) : "other";
+  const name = t(input.name, 80);
+  if (!name) return { error: "Add the customer's name." };
+  const items: OrderItem[] = [];
+  for (const it of (input.items ?? []).slice(0, 50)) {
+    const qty = Math.max(1, Math.min(999, Math.floor(Number(it.qty) || 1)));
+    const colour = t(it.colour, 40);
+    const material = t(it.material, 40);
+    const personalization = t(it.personalization, 60);
+    const p = it.product_id ? await getProductById(String(it.product_id)) : null;
+    const label = p?.name ?? t(it.name, 120);
+    if (!label) continue;
+    const typed = Number(it.price);
+    const price = Math.max(0, Math.round((Number.isFinite(typed) && String(it.price) !== "" ? typed : p ? unitPrice(p, colour, material) : 0) * 100) / 100);
+    items.push({
+      product_id: p?.id ?? "", slug: p?.slug ?? "", name: label, price, qty, personalization,
+      ...(colour ? { colour } : {}), ...(material ? { material } : {}),
+    });
+  }
+  if (!items.length) return { error: "Add at least one item." };
+  const subtotal = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;
+  const delivery_fee = Math.max(0, Math.round((Number(input.delivery_fee) || 0) * 100) / 100);
+  try {
+    await takeStock(items);
+  } catch (e) {
+    if (e instanceof OutOfStockError) return { error: `Only ${e.left} left of "${e.productName}" in stock. Lower the quantity, or raise the stock in Products.` };
+    return { error: (e as Error).message };
+  }
+  try {
+    const o = await createOrder({
+      customer_name: name, phone: t(input.phone, 40), city: t(input.city, 80), address: t(input.address, 300), notes: t(input.notes, 500),
+      items, subtotal, delivery_fee, total: subtotal + delivery_fee, source,
+    });
+    refreshShop();
+    return { number: o.number };
+  } catch (e) {
+    await returnStock(items).catch(() => {});
+    return { error: (e as Error).message };
+  }
 }
 
 export async function deleteOrderAction(fd: FormData) {

@@ -72,6 +72,8 @@ export type OrderItem = {
   colour?: string;
   /** Filament type picked by the customer. */
   material?: string;
+  /** Ticked in admin once this line is printed. */
+  printed?: boolean;
 };
 
 /** An Instagram post that customers can shop from the website. */
@@ -86,8 +88,19 @@ export type Post = {
   created_at: string;
 };
 
-export const ORDER_STATUSES = ["new", "confirmed", "printing", "shipped", "delivered", "cancelled"] as const;
+export const ORDER_STATUSES = ["new", "confirmed", "printing", "printed", "shipped", "delivered", "cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  new: "New", confirmed: "Confirmed", printing: "Printing", printed: "Printed, ready",
+  shipped: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled",
+};
+
+/** Where an order came from. */
+export const ORDER_SOURCES = ["website", "whatsapp", "instagram", "facebook", "phone", "other"] as const;
+export type OrderSource = (typeof ORDER_SOURCES)[number];
+export const SOURCE_LABEL: Record<OrderSource, string> = {
+  website: "Website", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", phone: "Phone / in person", other: "Other",
+};
 
 export type Order = {
   id: string;
@@ -104,6 +117,7 @@ export type Order = {
   currency: string;
   payment_method: string;
   status: OrderStatus;
+  source: OrderSource;
   delivery_status: string;
   delivery_ref: string | null;
   delivery_error: string | null;

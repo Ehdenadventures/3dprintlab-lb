@@ -5,7 +5,7 @@ import { cleanMaterials, cleanVariants } from "./stock";
 import { MAX_BANNER_PRODUCTS } from "./banner";
 import { cleanHome, type HomeSettings } from "./home";
 import { cleanSeo, type SeoText } from "./seo";
-import type { BannerPick, BannerSettings, Category, SlideBackground, Order, OrderItem, OrderStatus, Post, Product } from "./types";
+import type { BannerPick, BannerSettings, Category, SlideBackground, Order, OrderItem, OrderSource, OrderStatus, Post, Product } from "./types";
 
 /*
  * All reads and writes go through this file.
@@ -178,7 +178,9 @@ export class OutOfStockError extends Error {
 type StockLine = Pick<OrderItem, "product_id" | "name" | "qty" | "colour">;
 // If the stock SQL (supabase/migrations/002_stock.sql) hasn't been run yet, skip stock instead of blocking orders.
 const missingFn = (e: { code?: string; message: string }) => e.code === "PGRST202" || /could not find the function/i.test(e.message);
-const stockPayload = (items: StockLine[]) => items.map(({ product_id, name, qty, colour }) => ({ product_id, name, qty, colour: colour ?? "" }));
+// Lines typed in by hand (no product) have no stock to take or give back.
+const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+const stockPayload = (items: StockLine[]) => items.filter((i) => isUuid(i.product_id)).map(({ product_id, name, qty, colour }) => ({ product_id, name, qty, colour: colour ?? "" }));
 
 /** Preview mode: where each order line's stock lives (the product, or one of its colours). */
 function demoSlots(items: StockLine[]) {
@@ -237,7 +239,14 @@ export type NewOrder = Pick<Order, "customer_name" | "phone" | "city" | "address
   subtotal: number;
   delivery_fee: number;
   total: number;
+  /** Defaults to website. */
+  source?: OrderSource;
+  /** Defaults to new. */
+  status?: OrderStatus;
 };
+
+// Before supabase/migrations/007_order_tracking.sql is run the orders table has no source column.
+const missingSource = (e: { message: string } | null) => !!e && /source/i.test(e.message) && /column/i.test(e.message);
 
 export async function createOrder(o: NewOrder): Promise<Order> {
   const s = db();
@@ -249,7 +258,8 @@ export async function createOrder(o: NewOrder): Promise<Order> {
       number: d.orders.length + 1,
       currency: "USD",
       payment_method: "cash_on_delivery",
-      status: "new",
+      status: o.status ?? "new",
+      source: o.source ?? "website",
       delivery_status: "not_sent",
       delivery_ref: null,
       delivery_error: null,
@@ -258,7 +268,13 @@ export async function createOrder(o: NewOrder): Promise<Order> {
     d.orders.unshift(order);
     return order;
   }
-  const { data, error } = await s.from("orders").insert(o).select("*").single();
+  let { data, error } = await s.from("orders").insert(o).select("*").single();
+  if (missingSource(error)) {
+    // Keep the order; note where it came from until the SQL is run.
+    const { source, ...rest } = o;
+    const label = source && source !== "website" ? `[${source}] ` : "";
+    ({ data, error } = await s.from("orders").insert({ ...rest, notes: label + rest.notes }).select("*").single());
+  }
   fail(error);
   return normalizeOrder(data);
 }
@@ -270,7 +286,9 @@ const normalizeOrder = (r: Record<string, unknown>) =>
     subtotal: Number(r.subtotal),
     delivery_fee: Number(r.delivery_fee),
     total: Number(r.total),
-  }) as Order;
+    source: (r.source as string) || "website",
+    sourceMissing: !("source" in r),
+  }) as Order & { sourceMissing?: boolean };
 
 export async function getOrders(): Promise<Order[]> {
   const s = db();
@@ -290,7 +308,7 @@ export async function getOrder(id: string): Promise<Order | null> {
 
 export async function updateOrder(
   id: string,
-  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error">>,
+  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items">>,
 ) {
   const s = db();
   if (!s) {
@@ -299,6 +317,8 @@ export async function updateOrder(
     return;
   }
   const { error } = await s.from("orders").update(patch).eq("id", id);
+  if (error && /orders_status_check/.test(error.message))
+    throw new Error("The \"printed\" stage needs supabase/migrations/007_order_tracking.sql. Run it once in Supabase > SQL Editor.");
   fail(error);
 }
 
