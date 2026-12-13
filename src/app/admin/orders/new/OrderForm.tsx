@@ -50,7 +50,7 @@ export default function OrderForm({ products, deliveryFee }: { products: P[]; de
     start(async () => {
       const r = await addOrderAction({ source, name, phone, city, address, notes, delivery_fee: Number(fee) || 0, items });
       if (r.error) setError(r.error);
-      else router.push(`/admin?tab=print&added=${r.number}`);
+      else router.push(`/admin?tab=new&added=${r.number}`);
     });
   }
 

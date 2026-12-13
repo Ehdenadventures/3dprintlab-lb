@@ -10,23 +10,24 @@ import { deleteOrderAction, sendToWakilniAction, setOrderStatusAction, toggleIte
 
 export const dynamic = "force-dynamic";
 
-/** The board's tabs: which stages each one shows. */
-const TABS = [
-  { key: "print", label: "To print", statuses: ["new", "confirmed", "printing"] },
-  { key: "ready", label: "Printed", statuses: ["printed"] },
-  { key: "out", label: "Out for delivery", statuses: ["shipped"] },
-  { key: "delivered", label: "Delivered", statuses: ["delivered"] },
-  { key: "cancelled", label: "Cancelled", statuses: ["cancelled"] },
-  { key: "all", label: "All", statuses: [...ORDER_STATUSES] },
-] as const satisfies readonly { key: string; label: string; statuses: readonly OrderStatus[] }[];
+const OPEN: OrderStatus[] = ["new", "in_stock", "printing", "printed", "packed", "awaiting_pickup", "picked_up"];
 
-/** The one-tap button that moves an order to its next stage. */
-const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }>> = {
-  new: { to: "printing", label: "Start printing" },
-  confirmed: { to: "printing", label: "Start printing" },
-  printing: { to: "printed", label: "Mark printed" },
-  printed: { to: "shipped", label: "Out for delivery" },
-  shipped: { to: "delivered", label: "Mark delivered" },
+/** The board's tabs: "Open" first, then one per stage. */
+const TABS: { key: string; label: string; statuses: readonly OrderStatus[] }[] = [
+  { key: "open", label: "Open", statuses: OPEN },
+  ...ORDER_STATUSES.map((s) => ({ key: s, label: STATUS_LABEL[s], statuses: [s] })),
+  { key: "all", label: "All", statuses: ORDER_STATUSES },
+];
+
+/** One-tap buttons that move an order to its next stage. */
+const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }[]>> = {
+  new: [{ to: "printing", label: "Start printing" }, { to: "in_stock", label: "Have it in stock" }],
+  in_stock: [{ to: "packed", label: "Packed" }],
+  printing: [{ to: "printed", label: "Printed" }],
+  printed: [{ to: "packed", label: "Packed" }],
+  packed: [{ to: "awaiting_pickup", label: "Waiting for pick-up" }],
+  awaiting_pickup: [{ to: "picked_up", label: "Picked up" }],
+  picked_up: [{ to: "delivered", label: "Delivered" }],
 };
 
 const SOURCE_STYLE: Record<string, string> = {
@@ -38,9 +39,12 @@ const SOURCE_STYLE: Record<string, string> = {
 
 const STATUS_STYLE: Partial<Record<OrderStatus, string>> = {
   new: "bg-[#c44a16]/15 text-[#c44a16]",
+  in_stock: "bg-[#25d366]/15 text-[#128c4a]",
   printing: "bg-accent-soft text-accent",
   printed: "bg-[#25d366]/15 text-[#128c4a]",
-  shipped: "bg-[#1877f2]/15 text-[#1662c4]",
+  packed: "bg-[#8b5cf6]/15 text-[#6d3fd6]",
+  awaiting_pickup: "bg-[#f59e0b]/20 text-[#a86400]",
+  picked_up: "bg-[#1877f2]/15 text-[#1662c4]",
 };
 
 const waLink = (phone: string, n: number) =>
@@ -50,7 +54,7 @@ const waLink = (phone: string, n: number) =>
 function printList(orders: Order[]) {
   const rows = new Map<string, { label: string; qty: number; names: string[]; orders: Set<number> }>();
   for (const o of orders) {
-    if (!["new", "confirmed", "printing"].includes(o.status)) continue;
+    if (!["new", "printing"].includes(o.status)) continue;
     for (const i of o.items) {
       if (i.printed) continue;
       const label = [i.name, i.colour, i.material].filter(Boolean).join(" · ");
@@ -70,7 +74,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const orders = await getOrders();
   const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
   const shown = orders.filter((o) => (tab.statuses as readonly string[]).includes(o.status));
-  const open = orders.filter((o) => !["delivered", "cancelled"].includes(o.status));
+  const open = orders.filter((o) => OPEN.includes(o.status));
   const toPrint = printList(orders);
   const wak = wakilniConfigured();
   const needsSql = orders.some((o) => (o as Order & { sourceMissing?: boolean }).sourceMissing);
@@ -89,7 +93,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         {added && <p className="mt-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">Order #{added} added.</p>}
         {needsSql && (
           <p className="mt-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">
-            One step left for order tracking: run <b>supabase/migrations/007_order_tracking.sql</b> once in Supabase → SQL Editor. Until then the &quot;Printed&quot; stage can&apos;t be saved and the order source goes into the note.
+            One step left for order tracking: run <b>supabase/migrations/007_order_tracking.sql</b> once in Supabase → SQL Editor. Until then the new stages can&apos;t be saved and the order source goes into the note.
           </p>
         )}
         {!wak && <p className="mt-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">Wakilni isn&apos;t connected yet. This deployment can&apos;t see: <b>{wakilniMissing().join(" and ")}</b>. Add {wakilniMissing().length > 1 ? "them" : "it"} in Vercel → Settings → Environment Variables (Production), then redeploy.</p>}
@@ -106,7 +110,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           ))}
         </nav>
 
-        {tab.key === "print" && toPrint.length > 0 && (
+        {["open", "new", "printing"].includes(tab.key) && toPrint.length > 0 && (
           <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
             <h2 className="font-bold">What to print</h2>
             <ul className="mt-2 space-y-1 text-sm">
@@ -123,7 +127,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
 
         <div className="mt-4 space-y-3">
           {shown.map((o) => {
-            const next = NEXT[o.status];
+            const next = NEXT[o.status] ?? [];
             return (
               <article key={o.id} className="rounded-2xl border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -143,12 +147,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   </div>
                   <div className="text-right">
                     <p className="text-xl font-bold">{money(o.total)}</p>
-                    {next && (
-                      <form action={setOrderStatusAction} className="mt-2">
-                        <input type="hidden" name="id" value={o.id} />
-                        <input type="hidden" name="status" value={next.to} />
-                        <button className="btn btn-primary py-1.5 text-sm">{next.label} →</button>
-                      </form>
+                    {next.length > 0 && (
+                      <div className="mt-2 flex flex-wrap justify-end gap-2">
+                        {next.map((n, k) => (
+                          <form key={n.to} action={setOrderStatusAction}>
+                            <input type="hidden" name="id" value={o.id} />
+                            <input type="hidden" name="status" value={n.to} />
+                            <button className={`btn py-1.5 text-sm ${k === 0 ? "btn-primary" : ""}`}>{n.label} →</button>
+                          </form>
+                        ))}
+                      </div>
                     )}
                     <form action={setOrderStatusAction} className="mt-2 flex items-center justify-end gap-2">
                       <input type="hidden" name="id" value={o.id} />

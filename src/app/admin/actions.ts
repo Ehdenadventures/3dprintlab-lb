@@ -217,8 +217,8 @@ export async function toggleItemPrintedAction(fd: FormData) {
   const items = o.items.map((i, n) => (n === k ? { ...i, printed: !i.printed } : i));
   const done = items.filter((i) => i.printed).length;
   let status = o.status;
-  if (["new", "confirmed", "printing"].includes(o.status) && done === items.length) status = "printed";
-  else if (["new", "confirmed"].includes(o.status) && done > 0) status = "printing";
+  if (["new", "printing"].includes(o.status) && done === items.length) status = "printed";
+  else if (o.status === "new" && done > 0) status = "printing";
   else if (o.status === "printed" && done < items.length) status = "printing";
   await updateOrder(o.id, status === o.status ? { items } : { items, status });
   revalidatePath("/admin");
@@ -296,7 +296,7 @@ export async function sendToWakilniAction(fd: FormData) {
   if (!o) return;
   try {
     const ref = await sendToWakilni(o);
-    await updateOrder(o.id, { delivery_status: "sent", delivery_ref: ref, delivery_error: null, status: o.status === "new" ? "confirmed" : o.status });
+    await updateOrder(o.id, { delivery_status: "sent", delivery_ref: ref, delivery_error: null, status: ["new", "in_stock", "printing", "printed", "packed"].includes(o.status) ? "awaiting_pickup" : o.status });
   } catch (e) {
     await updateOrder(o.id, { delivery_status: "failed", delivery_error: (e as Error).message });
   }

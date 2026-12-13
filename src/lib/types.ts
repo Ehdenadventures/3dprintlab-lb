@@ -88,11 +88,11 @@ export type Post = {
   created_at: string;
 };
 
-export const ORDER_STATUSES = ["new", "confirmed", "printing", "printed", "shipped", "delivered", "cancelled"] as const;
+export const ORDER_STATUSES = ["new", "in_stock", "printing", "printed", "packed", "awaiting_pickup", "picked_up", "delivered", "cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const STATUS_LABEL: Record<OrderStatus, string> = {
-  new: "New", confirmed: "Confirmed", printing: "Printing", printed: "Printed, ready",
-  shipped: "Out for delivery", delivered: "Delivered", cancelled: "Cancelled",
+  new: "New", in_stock: "In stock", printing: "Printing", printed: "Printed", packed: "Packed",
+  awaiting_pickup: "Waiting for pick-up", picked_up: "Picked up", delivered: "Delivered", cancelled: "Cancelled",
 };
 
 /** Where an order came from. */

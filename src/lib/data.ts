@@ -318,7 +318,7 @@ export async function updateOrder(
   }
   const { error } = await s.from("orders").update(patch).eq("id", id);
   if (error && /orders_status_check/.test(error.message))
-    throw new Error("The \"printed\" stage needs supabase/migrations/007_order_tracking.sql. Run it once in Supabase > SQL Editor.");
+    throw new Error("The new order stages need supabase/migrations/007_order_tracking.sql. Run it once in Supabase > SQL Editor.");
   fail(error);
 }
 
