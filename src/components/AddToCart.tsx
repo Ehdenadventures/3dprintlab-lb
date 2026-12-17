@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import type { Material, Variant } from "@/lib/types";
 import { money } from "@/lib/site";
@@ -17,6 +17,7 @@ type Props = {
 
 export default function AddToCart(p: Props) {
   const { add } = useCart();
+  const persId = useId();
   const [qty, setQty] = useState(1);
   const [text, setText] = useState("");
   const [added, setAdded] = useState(false);
@@ -94,8 +95,8 @@ export default function AddToCart(p: Props) {
       )}
       {p.personalizable && (
         <div className="field">
-          <label htmlFor="pers">Name to print</label>
-          <input id="pers" className="input" maxLength={30} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Chafic" />
+          <label htmlFor={persId}>Name to print</label>
+          <input id={persId} className="input" maxLength={30} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Chafic" />
           <span className="text-xs text-ink-3">Up to 30 characters. We print it exactly as written.</span>
         </div>
       )}
