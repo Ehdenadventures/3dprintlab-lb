@@ -9,8 +9,8 @@ import { ColourProvider } from "@/components/ColourContext";
 import { WhatsAppIcon } from "@/components/Icons";
 import { getCategories, getProductBySlug, getProductSeo, getProducts } from "@/lib/data";
 import { DEFAULT_SHARE_IMAGE, breadcrumbJsonLd, ldJson, productDescription, productJsonLd, productTitle } from "@/lib/seo";
-import { site, whatsappLink } from "@/lib/site";
-import { isSoldOut } from "@/lib/stock";
+import { alsoBuy, site, whatsappLink } from "@/lib/site";
+import { isSoldOut, priceLabel } from "@/lib/stock";
 
 export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
@@ -38,7 +38,8 @@ export default async function ProductPage({ params }: Props) {
   const seo = await getProductSeo(p.id);
   const cat = cats.find((c) => c.id === p.category_id);
   const parent = cat?.parent_id ? cats.find((c) => c.id === cat.parent_id) : null;
-  const related = all.filter((x) => x.category_id === p.category_id && x.id !== p.id).slice(0, 4);
+  const extras = (alsoBuy[p.slug] ?? []).map((s) => all.find((x) => x.slug === s)).filter((x): x is NonNullable<typeof x> => !!x && x.id !== p.id);
+  const related = all.filter((x) => x.category_id === p.category_id && x.id !== p.id && !extras.some((e) => e.id === x.id)).slice(0, 4);
   const ask = whatsappLink(`Hi ${site.name}, I have a question about "${p.name}" (${site.url}/p/${p.slug})`);
 
   const crumbs = [
@@ -84,6 +85,37 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </div>
       </ColourProvider>
+      {extras.length > 0 && (
+        <section className="mt-14" aria-labelledby="also-buy">
+          <h2 id="also-buy" className="text-xl font-bold">Add these too</h2>
+          <p className="mt-1 text-sm text-ink-2">Pick one or both, they go in the same order and delivery.</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {extras.map((x) => {
+              const img = cover(x);
+              return (
+                <div key={x.id} className="rounded-2xl border border-line bg-surface p-4">
+                  <Link href={`/p/${x.slug}`} className="group flex items-center gap-4">
+                    <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-surface-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {img && <img src={img} alt={x.name} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />}
+                    </div>
+                    <div>
+                      <h3 className="font-semibold leading-snug group-hover:underline">{x.name}</h3>
+                      <p className="mt-1 font-bold text-accent">{priceLabel(x)}</p>
+                      <p className="mt-1 text-xs text-ink-3">See photos and details</p>
+                    </div>
+                  </Link>
+                  {isSoldOut(x) ? (
+                    <p className="mt-4 rounded-xl bg-surface-2 px-4 py-3 text-sm font-semibold">Sold out for now. Ask us on WhatsApp.</p>
+                  ) : (
+                    <AddToCart productId={x.id} slug={x.slug} name={x.name} price={x.price} image={cover(x)} personalizable={x.personalizable} stock={x.stock} colours={x.variants} materials={x.materials} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       {related.length > 0 && (
         <section className="mt-14">
           <h2 className="mb-4 text-xl font-bold">More in {cat?.name}</h2>

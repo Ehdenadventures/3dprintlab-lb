@@ -23,6 +23,11 @@ export const site = {
   deliveryFee: Number(env("NEXT_PUBLIC_DELIVERY_FEE_USD", "4")),
 };
 
+// Extra products always offered on a product page ("Add these too"), by product link name (/p/<name>).
+export const alsoBuy: Record<string, string[]> = {
+  "ski-clamp": ["cycling-organizer-white", "hexa-medal-display-set-of-5"],
+};
+
 export const whatsappLink = (text: string) =>
   site.whatsapp ? `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}` : "";
 
