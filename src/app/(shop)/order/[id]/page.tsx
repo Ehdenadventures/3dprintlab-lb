@@ -21,7 +21,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {o.items.map((i, k) => (
           <li key={k} className="flex justify-between gap-2"><span>{i.qty} × {i.name}{i.material && ` · ${i.material}`}{i.colour && ` · ${i.colour}`}{i.personalization && ` (${i.personalization})`}</span><span>{money(i.qty * i.price)}</span></li>
         ))}
-        <li className="flex justify-between border-t border-line pt-2"><span>Delivery</span><span>{money(o.delivery_fee)}</span></li>
+        <li className="flex justify-between border-t border-line pt-2"><span>Delivery</span><span>{o.delivery_fee ? money(o.delivery_fee) : "Free"}</span></li>
         <li className="flex justify-between font-bold"><span>Total</span><span>{money(o.total)}</span></li>
       </ul>
       <div className="mt-6 flex flex-wrap justify-center gap-3">

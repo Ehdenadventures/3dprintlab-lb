@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { sendOrderEmail } from "@/lib/email";
 import { createOrder, getProductById, OutOfStockError, returnStock, takeStock, updateOrder } from "@/lib/data";
-import { site } from "@/lib/site";
+import { deliveryFeeFor } from "@/lib/site";
 import { hasColours, stockFor, unitPrice } from "@/lib/stock";
 import type { OrderItem } from "@/lib/types";
 import { sendToWakilni, wakilniAutoSend } from "@/lib/wakilni";
@@ -60,7 +60,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     });
   }
   const subtotal = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;
-  const delivery_fee = site.deliveryFee;
+  const delivery_fee = deliveryFeeFor(items.reduce((a, i) => a + i.qty, 0));
   const total = subtotal + delivery_fee;
 
   // Reserve the stock first so two people can't buy the last piece.
