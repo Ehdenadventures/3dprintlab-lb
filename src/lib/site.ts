@@ -23,9 +23,28 @@ export const site = {
   deliveryFee: Number(env("NEXT_PUBLIC_DELIVERY_FEE_USD", "4")),
 };
 
+// Free delivery offer: orders with at least `minItems` items (any products) ship free until `ends`.
+// Beirut is UTC+2 in winter, so this ends at midnight Sunday night 20 Dec 2026, Beirut time.
+export const freeDeliveryOffer = {
+  minItems: 3,
+  ends: "2026-12-20T23:59:59+02:00",
+  endsLabel: "Sunday 20 Dec at midnight",
+};
+
+export const offerActive = (now = Date.now()) => now <= Date.parse(freeDeliveryOffer.ends);
+
+/** Delivery fee for an order with this many items, after the free delivery offer. */
+export const deliveryFeeFor = (itemCount: number, now = Date.now()) =>
+  offerActive(now) && itemCount >= freeDeliveryOffer.minItems ? 0 : site.deliveryFee;
+
 // Extra products always offered on a product page ("Add these too"), by product link name (/p/<name>).
 export const alsoBuy: Record<string, string[]> = {
   "ski-clamp": ["cycling-organizer-white", "hexa-medal-display-set-of-5"],
+};
+
+// Videos shown on a product page, by product link name. Files live in public/video.
+export const productVideos: Record<string, { src: string; poster: string }> = {
+  "ski-clamp": { src: "/video/ski-clamp.mp4", poster: "/video/ski-clamp.jpg" },
 };
 
 export const whatsappLink = (text: string) =>

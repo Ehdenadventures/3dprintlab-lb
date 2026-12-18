@@ -3,12 +3,15 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
+import FreeDeliveryNote from "@/components/FreeDeliveryNote";
+import { deliveryFeeFor } from "@/lib/site";
 import { placeOrder } from "./actions";
 
 const money = (n: number) => `$${(Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "")}`;
 
-export default function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
-  const { lines, subtotal, clear, ready } = useCart();
+export default function CheckoutForm() {
+  const { lines, subtotal, count, clear, ready } = useCart();
+  const deliveryFee = deliveryFeeFor(count);
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -64,9 +67,10 @@ export default function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
         </ul>
         <div className="mt-4 space-y-1 border-t border-line pt-3 text-sm">
           <p className="flex justify-between"><span>Subtotal</span><span>{money(subtotal)}</span></p>
-          <p className="flex justify-between"><span>Delivery</span><span>{money(deliveryFee)}</span></p>
+          <p className="flex justify-between"><span>Delivery</span><span>{deliveryFee ? money(deliveryFee) : "Free"}</span></p>
           <p className="flex justify-between text-base font-bold"><span>Total (cash on delivery)</span><span>{money(subtotal + deliveryFee)}</span></p>
         </div>
+        <FreeDeliveryNote className="mt-4" />
       </aside>
     </div>
   );

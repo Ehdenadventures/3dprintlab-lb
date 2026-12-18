@@ -4,12 +4,13 @@ import type { Metadata } from "next";
 import AddToCart from "@/components/AddToCart";
 import ProductCard, { cover } from "@/components/ProductCard";
 import ProductMedia from "@/components/ProductMedia";
+import FreeDeliveryNote from "@/components/FreeDeliveryNote";
 import LivePrice from "@/components/LivePrice";
 import { ColourProvider } from "@/components/ColourContext";
 import { WhatsAppIcon } from "@/components/Icons";
 import { getCategories, getProductBySlug, getProductSeo, getProducts } from "@/lib/data";
 import { DEFAULT_SHARE_IMAGE, breadcrumbJsonLd, ldJson, productDescription, productJsonLd, productTitle } from "@/lib/seo";
-import { alsoBuy, site, whatsappLink } from "@/lib/site";
+import { alsoBuy, productVideos, site, whatsappLink } from "@/lib/site";
 import { isSoldOut, priceLabel } from "@/lib/stock";
 
 export const revalidate = 60;
@@ -40,6 +41,7 @@ export default async function ProductPage({ params }: Props) {
   const parent = cat?.parent_id ? cats.find((c) => c.id === cat.parent_id) : null;
   const extras = (alsoBuy[p.slug] ?? []).map((s) => all.find((x) => x.slug === s)).filter((x): x is NonNullable<typeof x> => !!x && x.id !== p.id);
   const related = all.filter((x) => x.category_id === p.category_id && x.id !== p.id && !extras.some((e) => e.id === x.id)).slice(0, 4);
+  const video = productVideos[p.slug];
   const ask = whatsappLink(`Hi ${site.name}, I have a question about "${p.name}" (${site.url}/p/${p.slug})`);
 
   const crumbs = [
@@ -72,6 +74,7 @@ export default async function ProductPage({ params }: Props) {
           ) : (
             <AddToCart productId={p.id} slug={p.slug} name={p.name} price={p.price} image={cover(p)} personalizable={p.personalizable} stock={p.stock} colours={p.variants} materials={p.materials} />
           )}
+          <FreeDeliveryNote className="mt-6" />
           <ul className="mt-6 space-y-1 text-sm text-ink-2">
             <li>• Pay cash on delivery</li>
             <li>• Delivery all over Lebanon with Wakilni</li>
@@ -85,6 +88,14 @@ export default async function ProductPage({ params }: Props) {
         </div>
       </div>
       </ColourProvider>
+      {video && (
+        <section className="mt-14" aria-labelledby="watch">
+          <h2 id="watch" className="text-xl font-bold">See it on the slopes</h2>
+          <p className="mt-1 text-sm text-ink-2">Tap the video for sound.</p>
+          <video src={video.src} poster={video.poster} className="mt-4 w-full max-w-sm rounded-2xl border border-line bg-surface-2"
+            controls muted playsInline preload="metadata" aria-label={`${p.name} video`} />
+        </section>
+      )}
       {extras.length > 0 && (
         <section className="mt-14" aria-labelledby="also-buy">
           <h2 id="also-buy" className="text-xl font-bold">Add these too</h2>

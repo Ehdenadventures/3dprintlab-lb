@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { CubeIcon } from "@/components/Icons";
+import FreeDeliveryNote from "@/components/FreeDeliveryNote";
 
 const money = (n: number) => `$${(Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "")}`;
 
@@ -49,6 +50,7 @@ export default function CartPage() {
         ))}
       </ul>
       <div className="mt-6 flex flex-col items-end gap-3">
+        <FreeDeliveryNote className="w-full sm:max-w-md" />
         <p className="text-lg">Subtotal <b>{money(subtotal)}</b></p>
         <p className="text-sm text-ink-3">Delivery is added at checkout. You pay cash when your order arrives.</p>
         <Link href="/checkout" className="btn btn-primary w-full sm:w-auto">Checkout</Link>
