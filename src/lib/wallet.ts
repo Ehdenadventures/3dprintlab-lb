@@ -6,8 +6,12 @@ export const defaultWakilniFee = () => {
   return Number.isFinite(n) && n >= 0 ? n : 4;
 };
 
-/** Delivered by Wakilni: marked so, or sent to Wakilni and not marked as delivered by hand. */
-export const byWakilni = (o: Order) => o.courier === "wakilni" || (!o.courier && o.delivery_status === "sent");
+/**
+ * Delivered by Wakilni: marked so, or not marked as delivered by hand and either sent to Wakilni or delivered
+ * to an address (orders marked Delivered from the stage menu, or before the wallet existed, count as Wakilni).
+ */
+export const byWakilni = (o: Order) =>
+  o.courier ? o.courier === "wakilni" : o.delivery_status === "sent" || (o.status === "delivered" && !!o.address?.trim());
 
 export const feeOf = (o: Order) => (o.wakilni_fee ?? defaultWakilniFee());
 
