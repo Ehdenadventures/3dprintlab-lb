@@ -46,6 +46,8 @@ export const alsoBuy: Record<string, string[]> = {
 export const productVideos: Record<string, { src: string; poster: string; title?: string }> = {
   "ski-clamp": { src: "/video/ski-clamp.mp4", poster: "/video/ski-clamp.jpg", title: "See it on the slopes" },
   "cycling-organizer-white": { src: "/video/cycling-organizer.mp4", poster: "/video/cycling-organizer.jpg", title: "See it on the wall" },
+  "soft-flask-dryer": { src: "/video/hydration-drying-rack.mp4", poster: "/video/hydration-drying-rack.jpg", title: "See it dry" },
+  "hydration-drying-rack-3items": { src: "/video/hydration-drying-rack.mp4", poster: "/video/hydration-drying-rack.jpg", title: "See it dry" },
 };
 
 export const whatsappLink = (text: string) =>
