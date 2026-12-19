@@ -90,7 +90,7 @@ export default async function ProductPage({ params }: Props) {
       </ColourProvider>
       {video && (
         <section className="mt-14" aria-labelledby="watch">
-          <h2 id="watch" className="text-xl font-bold">See it on the slopes</h2>
+          <h2 id="watch" className="text-xl font-bold">{video.title ?? "See it in action"}</h2>
           <p className="mt-1 text-sm text-ink-2">Tap the video for sound.</p>
           <video src={video.src} poster={video.poster} className="mt-4 w-full max-w-sm rounded-2xl border border-line bg-surface-2"
             controls muted playsInline preload="metadata" aria-label={`${p.name} video`} />
