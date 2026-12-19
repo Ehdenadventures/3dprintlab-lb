@@ -43,8 +43,9 @@ export const alsoBuy: Record<string, string[]> = {
 };
 
 // Videos shown on a product page, by product link name. Files live in public/video.
-export const productVideos: Record<string, { src: string; poster: string }> = {
-  "ski-clamp": { src: "/video/ski-clamp.mp4", poster: "/video/ski-clamp.jpg" },
+export const productVideos: Record<string, { src: string; poster: string; title?: string }> = {
+  "ski-clamp": { src: "/video/ski-clamp.mp4", poster: "/video/ski-clamp.jpg", title: "See it on the slopes" },
+  "cycling-organizer-white": { src: "/video/cycling-organizer.mp4", poster: "/video/cycling-organizer.jpg", title: "See it on the wall" },
 };
 
 export const whatsappLink = (text: string) =>
