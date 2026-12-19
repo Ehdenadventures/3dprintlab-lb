@@ -8,8 +8,9 @@ import {
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
 import { cleanMaterials, cleanVariants, unitPrice } from "@/lib/stock";
-import { ORDER_SOURCES, ORDER_STATUSES, type BannerSettings, type Media, type Material, type OrderItem, type OrderSource, type OrderStatus, type Variant } from "@/lib/types";
+import { ORDER_SOURCES, ORDER_STATUSES, type Courier, type BannerSettings, type Media, type Material, type OrderItem, type OrderSource, type OrderStatus, type Variant } from "@/lib/types";
 import { sendToWakilni } from "@/lib/wakilni";
+import { byWakilni } from "@/lib/wallet";
 import type { HomeSettings } from "@/lib/home";
 import type { SeoText } from "@/lib/seo";
 
@@ -194,6 +195,12 @@ export async function setOrderStatusAction(fd: FormData) {
   const status = String(fd.get("status")) as OrderStatus;
   if (!ORDER_STATUSES.includes(status)) return;
   const o = await getOrder(String(fd.get("id")));
+  const courier = String(fd.get("courier") ?? "") as Courier;
+  if (o && o.status === status && ["wakilni", "self"].includes(courier) && o.courier !== courier) {
+    await updateOrder(o.id, { courier });
+    revalidatePath("/admin");
+    return;
+  }
   if (!o || o.status === status) return;
   // Cancelling puts the items back in stock; un-cancelling takes them again if there is enough.
   if (status === "cancelled") await returnStock(o.items);
@@ -204,7 +211,7 @@ export async function setOrderStatusAction(fd: FormData) {
       if (!(e instanceof OutOfStockError)) throw e;
     }
   }
-  await updateOrder(o.id, { status });
+  await updateOrder(o.id, ["wakilni", "self"].includes(courier) ? { status, courier } : { status });
   refreshShop();
 }
 
@@ -286,6 +293,8 @@ export async function deleteOrderAction(fd: FormData) {
   const o = await getOrder(String(fd.get("id")));
   // Only finished orders can be removed, so stock is never lost by mistake.
   if (!o || !["cancelled", "delivered"].includes(o.status)) return;
+  // Keep orders Wakilni still owes money for, so the wallet stays right.
+  if (o.status === "delivered" && byWakilni(o) && !o.wakilni_paid_at) return;
   await deleteOrder(o.id);
   revalidatePath("/admin");
 }
@@ -301,4 +310,40 @@ export async function sendToWakilniAction(fd: FormData) {
     await updateOrder(o.id, { delivery_status: "failed", delivery_error: (e as Error).message });
   }
   revalidatePath("/admin");
+}
+
+/* ---------- Wakilni wallet ---------- */
+
+/** Marks the ticked orders as paid out by Wakilni (today, or the date picked). */
+export async function wakilniPaidAction(fd: FormData) {
+  await requireAdmin();
+  const ids = fd.getAll("order").map(String).slice(0, 500);
+  const day = String(fd.get("date") ?? "");
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T12:00:00+02:00`).toISOString() : new Date().toISOString();
+  for (const id of ids) {
+    const o = await getOrder(id);
+    if (o && o.status === "delivered" && byWakilni(o) && !o.wakilni_paid_at) await updateOrder(o.id, { wakilni_paid_at: at });
+  }
+  revalidatePath("/admin");
+  revalidatePath("/admin/wakilni");
+}
+
+/** Undo a payout: the order goes back to "Wakilni owes". */
+export async function wakilniUnpaidAction(fd: FormData) {
+  await requireAdmin();
+  const o = await getOrder(String(fd.get("id")));
+  if (o) await updateOrder(o.id, { wakilni_paid_at: null });
+  revalidatePath("/admin");
+  revalidatePath("/admin/wakilni");
+}
+
+/** What Wakilni keeps for one order (empty = the default fee). */
+export async function wakilniFeeAction(fd: FormData) {
+  await requireAdmin();
+  const o = await getOrder(String(fd.get("id")));
+  const raw = String(fd.get("fee") ?? "").trim();
+  const n = Number(raw);
+  if (!o || (raw && !(n >= 0))) return;
+  await updateOrder(o.id, { wakilni_fee: raw ? Math.round(n * 100) / 100 : null });
+  revalidatePath("/admin/wakilni");
 }

@@ -121,5 +121,13 @@ export type Order = {
   delivery_status: string;
   delivery_ref: string | null;
   delivery_error: string | null;
+  /** Who delivered it: "wakilni" or "self". Empty = not said (counts as Wakilni if it was sent to Wakilni). */
+  courier?: Courier | null;
+  /** What Wakilni keeps for this delivery. Empty = the default Wakilni fee. */
+  wakilni_fee?: number | null;
+  /** When Wakilni paid this order's cash to the shop. Empty = Wakilni still owes it. */
+  wakilni_paid_at?: string | null;
   created_at: string;
 };
+
+export type Courier = "wakilni" | "self";
