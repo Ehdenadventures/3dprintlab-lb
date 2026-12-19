@@ -286,9 +286,11 @@ const normalizeOrder = (r: Record<string, unknown>) =>
     subtotal: Number(r.subtotal),
     delivery_fee: Number(r.delivery_fee),
     total: Number(r.total),
+    wakilni_fee: r.wakilni_fee === null || r.wakilni_fee === undefined ? null : Number(r.wakilni_fee),
+    walletMissing: !("wakilni_paid_at" in r),
     source: (r.source as string) || "website",
     sourceMissing: !("source" in r),
-  }) as Order & { sourceMissing?: boolean };
+  }) as Order & { sourceMissing?: boolean; walletMissing?: boolean };
 
 export async function getOrders(): Promise<Order[]> {
   const s = db();
@@ -308,7 +310,7 @@ export async function getOrder(id: string): Promise<Order | null> {
 
 export async function updateOrder(
   id: string,
-  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items">>,
+  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items" | "courier" | "wakilni_fee" | "wakilni_paid_at">>,
 ) {
   const s = db();
   if (!s) {
@@ -319,6 +321,8 @@ export async function updateOrder(
   const { error } = await s.from("orders").update(patch).eq("id", id);
   if (error && /orders_status_check/.test(error.message))
     throw new Error("The new order stages need supabase/migrations/007_order_tracking.sql. Run it once in Supabase > SQL Editor.");
+  if (error && /(courier|wakilni_fee|wakilni_paid_at)/.test(error.message))
+    throw new Error("The Wakilni wallet needs supabase/migrations/008_wakilni_wallet.sql. Run it once in Supabase > SQL Editor.");
   fail(error);
 }
 

@@ -33,7 +33,7 @@ Without Supabase the site uses the starting catalog in `src/lib/seed.json` and k
 ## Going live (one time)
 
 1. **Supabase** (free): create a project at supabase.com. In SQL Editor, run `supabase/schema.sql`,
-   then `supabase/migrations/002_stock.sql`, `003_colours.sql` (stock and colours), `004_posts.sql` (Instagram posts) and `005_settings.sql` (home banner pictures and home page layout), `006_filament_types.sql` (filament types with their own price), `007_order_tracking.sql` (order source and the "printed" stage), then `supabase/seed.sql` to load the 57 starting products. Copy the project URL and the
+   then `supabase/migrations/002_stock.sql`, `003_colours.sql` (stock and colours), `004_posts.sql` (Instagram posts) and `005_settings.sql` (home banner pictures and home page layout), `006_filament_types.sql` (filament types with their own price), `007_order_tracking.sql` (order source and the "printed" stage), `008_wakilni_wallet.sql` (Wakilni wallet), then `supabase/seed.sql` to load the 57 starting products. Copy the project URL and the
    `service_role` key from Project Settings > API.
 2. **Vercel** (free): import this GitHub repo at vercel.com/new. Add the variables from `.env.example`
    (at least `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_PASSWORD`, `NEXT_PUBLIC_WHATSAPP_NUMBER`). Deploy.
@@ -49,6 +49,16 @@ Without Supabase the site uses the starting catalog in `src/lib/seed.json` and k
 - New orders show at `/admin`. Tap the phone number to WhatsApp the customer, update the status, and
   press **Send to Wakilni** (or set `WAKILNI_AUTO_SEND=true`).
 - Shop changes show on the site within a minute.
+
+## Wakilni wallet
+
+`/admin/wakilni` shows how much Wakilni owes you. When an order is picked up, press **Delivered by Wakilni**
+(or **Delivered by me** if you took it yourself). Each order Wakilni delivered adds its total, minus
+Wakilni's fee, to **Wakilni owes you**. The fee is $4 per delivery by default (set `WAKILNI_FEE_USD` in
+Vercel to change it) and can be changed on each order in the wallet. When Wakilni pays you, leave the
+orders it paid for ticked, pick the date and press **Wakilni paid the ticked orders**. Paid orders move to
+**Payments from Wakilni**, grouped by date (Undo puts one back). Delivered orders Wakilni still owes for
+can't be deleted.
 
 ## Email on every new order
 

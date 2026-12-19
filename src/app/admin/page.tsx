@@ -4,6 +4,7 @@ import { getOrders } from "@/lib/data";
 import { money } from "@/lib/site";
 import { ORDER_STATUSES, SOURCE_LABEL, STATUS_LABEL, type Order, type OrderStatus } from "@/lib/types";
 import { wakilniConfigured, wakilniMissing } from "@/lib/wakilni";
+import { byWakilni, netOf, owedOrders, sum } from "@/lib/wallet";
 import AdminNav from "./AdminNav";
 import DeleteOrderButton from "./DeleteOrderButton";
 import { deleteOrderAction, sendToWakilniAction, setOrderStatusAction, toggleItemPrintedAction } from "./actions";
@@ -20,14 +21,14 @@ const TABS: { key: string; label: string; statuses: readonly OrderStatus[] }[] =
 ];
 
 /** One-tap buttons that move an order to its next stage. */
-const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }[]>> = {
+const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; courier?: "wakilni" | "self" }[]>> = {
   new: [{ to: "printing", label: "Start printing" }, { to: "in_stock", label: "Have it in stock" }],
   in_stock: [{ to: "packed", label: "Packed" }],
   printing: [{ to: "printed", label: "Printed" }],
   printed: [{ to: "packed", label: "Packed" }],
   packed: [{ to: "awaiting_pickup", label: "Waiting for pick-up" }],
   awaiting_pickup: [{ to: "picked_up", label: "Picked up" }],
-  picked_up: [{ to: "delivered", label: "Delivered" }],
+  picked_up: [{ to: "delivered", label: "Delivered by Wakilni", courier: "wakilni" }, { to: "delivered", label: "Delivered by me", courier: "self" }],
 };
 
 const SOURCE_STYLE: Record<string, string> = {
@@ -78,6 +79,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const toPrint = printList(orders);
   const wak = wakilniConfigured();
   const needsSql = orders.some((o) => (o as Order & { sourceMissing?: boolean }).sourceMissing);
+  const owed = owedOrders(orders);
   const count = (statuses: readonly string[]) => orders.filter((o) => statuses.includes(o.status)).length;
   return (
     <>
@@ -88,7 +90,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <h1 className="text-2xl font-bold">Orders</h1>
             <p className="text-sm text-ink-3">{open.length} open · {orders.length} total · {money(open.reduce((a, o) => a + o.total, 0))} to collect</p>
           </div>
-          <Link href="/admin/orders/new" className="btn btn-primary">+ Add order</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/wakilni" className="btn">Wakilni owes you <b className="ml-1">{money(sum(owed, netOf))}</b></Link>
+            <Link href="/admin/orders/new" className="btn btn-primary">+ Add order</Link>
+          </div>
         </div>
         {added && <p className="mt-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">Order #{added} added.</p>}
         {needsSql && (
@@ -150,9 +155,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     {next.length > 0 && (
                       <div className="mt-2 flex flex-wrap justify-end gap-2">
                         {next.map((n, k) => (
-                          <form key={n.to} action={setOrderStatusAction}>
+                          <form key={n.label} action={setOrderStatusAction}>
                             <input type="hidden" name="id" value={o.id} />
                             <input type="hidden" name="status" value={n.to} />
+                            {n.courier && <input type="hidden" name="courier" value={n.courier} />}
                             <button className={`btn py-1.5 text-sm ${k === 0 ? "btn-primary" : ""}`}>{n.label} →</button>
                           </form>
                         ))}
@@ -193,7 +199,23 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   {wak && o.delivery_status !== "sent" && o.status !== "cancelled" && o.address && (
                     <form action={sendToWakilniAction}><input type="hidden" name="id" value={o.id} /><button className="btn py-1.5 text-sm">Send to Wakilni</button></form>
                   )}
-                  {["cancelled", "delivered"].includes(o.status) && (
+                  {o.status === "delivered" && (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-ink-2">Delivered by <b>{byWakilni(o) ? "Wakilni" : "me"}</b></span>
+                      {byWakilni(o) && (
+                        <Link href="/admin/wakilni" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${o.wakilni_paid_at ? "bg-[#25d366]/15 text-[#128c4a]" : "bg-[#f59e0b]/20 text-[#a86400]"}`}>
+                          {o.wakilni_paid_at ? "Wakilni paid" : `Wakilni owes ${money(netOf(o))}`}
+                        </Link>
+                      )}
+                      <form action={setOrderStatusAction}>
+                        <input type="hidden" name="id" value={o.id} />
+                        <input type="hidden" name="status" value="delivered" />
+                        <input type="hidden" name="courier" value={byWakilni(o) ? "self" : "wakilni"} />
+                        <button className="text-xs text-ink-3 underline">{byWakilni(o) ? "I delivered it" : "Wakilni delivered it"}</button>
+                      </form>
+                    </span>
+                  )}
+                  {(o.status === "cancelled" || (o.status === "delivered" && !(byWakilni(o) && !o.wakilni_paid_at))) && (
                     <form action={deleteOrderAction} className="ml-auto"><input type="hidden" name="id" value={o.id} /><DeleteOrderButton number={o.number} /></form>
                   )}
                 </div>
