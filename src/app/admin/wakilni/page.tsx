@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getOrders } from "@/lib/data";
 import { money } from "@/lib/site";
 import type { Order } from "@/lib/types";
-import { byWakilni, defaultWakilniFee, feeOf, netOf, onTheWayOrders, owedOrders, sum } from "@/lib/wallet";
+import { byWakilni, defaultFeeFor, defaultWakilniFee, feeOf, netOf, onTheWayOrders, owedOrders, sum } from "@/lib/wallet";
 import AdminNav from "../AdminNav";
 import { wakilniFeeAction, wakilniPaidAction, wakilniUnpaidAction } from "../actions";
 
@@ -19,7 +19,7 @@ function FeeForm({ o }: { o: Order }) {
       <span className="text-ink-3">−</span>
       <input
         name="fee" type="number" min="0" step="0.01" inputMode="decimal"
-        defaultValue={o.wakilni_fee ?? ""} placeholder={String(defaultWakilniFee())}
+        defaultValue={o.wakilni_fee ?? ""} placeholder={String(defaultFeeFor(o))}
         aria-label={`Wakilni fee for order #${o.number}`}
         style={{ width: "5rem" }}
         className="input py-1 text-right text-sm"

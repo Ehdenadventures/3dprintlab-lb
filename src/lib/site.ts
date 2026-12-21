@@ -20,7 +20,7 @@ export const site = {
   },
   phone: "+961 79 499 268",
   currency: "USD",
-  deliveryFee: Number(env("NEXT_PUBLIC_DELIVERY_FEE_USD", "4")),
+  deliveryFee: Number(env("NEXT_PUBLIC_DELIVERY_FEE_USD", "5")),
 };
 
 // Free delivery offer: orders with at least `minItems` items (any products) ship free until `ends`.
