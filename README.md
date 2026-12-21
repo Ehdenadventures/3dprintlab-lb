@@ -54,11 +54,17 @@ Without Supabase the site uses the starting catalog in `src/lib/seed.json` and k
 
 `/admin/wakilni` shows how much Wakilni owes you. When an order is picked up, press **Delivered by Wakilni**
 (or **Delivered by me** if you took it yourself). Each order Wakilni delivered adds its total, minus
-Wakilni's fee, to **Wakilni owes you**. The fee is $5 per delivery by default ($4 for orders placed before 21 Dec 2026) (set `WAKILNI_FEE_USD` in
+Wakilni's fee, to **Wakilni owes you**. The fee is $5 per delivery (Wakilni's contract: $5 all over Lebanon; its cashbox of 20 Dec 2026 charged $5 on every order) (set `WAKILNI_FEE_USD` in
 Vercel to change it) and can be changed on each order in the wallet. When Wakilni pays you, leave the
 orders it paid for ticked, pick the date and press **Wakilni paid the ticked orders**. Paid orders move to
 **Payments from Wakilni**, grouped by date (Undo puts one back). Delivered orders Wakilni still owes for
 can't be deleted.
+
+**Other Wakilni charges** are lines on Wakilni's cashbox that aren't a delivery. They come off what Wakilni owes
+and are ticked and paid together with the orders. One-tap buttons add the contract's charges: annual service
+fee $12, returned order $2.50 (half the delivery fee), failed delivery $5. When Wakilni pays some dollars in LBP
+instead (the "Exchange Rounding Adjustment" line), add that dollar amount as a charge, e.g. "Paid in LBP" $4,
+so the wallet matches the USD cash you get.
 
 ## Email on every new order
 

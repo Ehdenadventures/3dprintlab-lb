@@ -5,7 +5,7 @@ import { cleanMaterials, cleanVariants } from "./stock";
 import { MAX_BANNER_PRODUCTS } from "./banner";
 import { cleanHome, type HomeSettings } from "./home";
 import { cleanSeo, type SeoText } from "./seo";
-import type { BannerPick, BannerSettings, Category, SlideBackground, Order, OrderItem, OrderSource, OrderStatus, Post, Product } from "./types";
+import type { WakilniCharge, BannerPick, BannerSettings, Category, SlideBackground, Order, OrderItem, OrderSource, OrderStatus, Post, Product } from "./types";
 
 /*
  * All reads and writes go through this file.
@@ -488,6 +488,23 @@ async function saveSetting(key: string, value: unknown) {
     throw new Error("The database needs a small update first: in Supabase open SQL Editor, paste supabase/migrations/005_settings.sql and press Run. Then save again.");
   fail(error);
 }
+
+/* ---------------- Wakilni charges ---------------- */
+
+const cleanCharges = (raw: unknown): WakilniCharge[] =>
+  (Array.isArray(raw) ? raw : [])
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === "object")
+    .map((c) => ({
+      id: String(c.id ?? ""),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(c.date)) ? String(c.date) : new Date().toISOString().slice(0, 10),
+      label: String(c.label ?? "").slice(0, 120),
+      amount: Math.round((Number(c.amount) || 0) * 100) / 100,
+      paid_at: c.paid_at ? String(c.paid_at) : null,
+    }))
+    .filter((c) => c.id);
+
+export const getWakilniCharges = async () => cleanCharges(await getSetting("wakilni_charges"));
+export const saveWakilniCharges = async (charges: WakilniCharge[]) => saveSetting("wakilni_charges", cleanCharges(charges).slice(-500));
 
 export const getBanner = async () => cleanBanner(await getSetting("banner"));
 export const saveBanner = (b: BannerSettings) => saveSetting("banner", cleanBanner(b));

@@ -131,3 +131,15 @@ export type Order = {
 };
 
 export type Courier = "wakilni" | "self";
+
+/** A line on a Wakilni cashbox that isn't a delivery, e.g. the annual service fee. Takes `amount` off what Wakilni owes. */
+export type WakilniCharge = {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  label: string;
+  /** USD. Positive = less for you (a fee); negative = more for you. */
+  amount: number;
+  /** When it was settled with a Wakilni payment. Empty = still open. */
+  paid_at?: string | null;
+};

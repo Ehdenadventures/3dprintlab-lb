@@ -1,8 +1,4 @@
-import type { Order } from "./types";
-
-/** Wakilni raised its fee from $4 to $5 on this day (Beirut time). Orders placed before it keep the old $4. */
-export const WAKILNI_FEE_CHANGED = "2026-12-21T00:00:00+02:00";
-const OLD_WAKILNI_FEE = 4;
+import type { Order, WakilniCharge } from "./types";
 
 /** What Wakilni keeps per delivery now, unless an order says otherwise. Set WAKILNI_FEE_USD in Vercel to change it. */
 export const defaultWakilniFee = () => {
@@ -10,9 +6,12 @@ export const defaultWakilniFee = () => {
   return Number.isFinite(n) && n >= 0 ? n : 5;
 };
 
-/** The default fee for one order: the old $4 for orders placed before the change, the current fee after. */
-export const defaultFeeFor = (o: Order) =>
-  new Date(o.created_at).getTime() < new Date(WAKILNI_FEE_CHANGED).getTime() ? OLD_WAKILNI_FEE : defaultWakilniFee();
+/**
+ * The default fee for one order. Wakilni's cashbox of 20 Dec 2026 charged $5 on orders from 17 and 18 Dec,
+ * so every order uses the current fee.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export const defaultFeeFor = (_o: Order) => defaultWakilniFee();
 
 /**
  * Delivered by Wakilni: marked so, or not marked as delivered by hand and either sent to Wakilni or delivered
@@ -35,3 +34,7 @@ export const onTheWayOrders = (orders: Order[]) =>
   orders.filter((o) => byWakilni(o) && ["awaiting_pickup", "picked_up"].includes(o.status));
 
 export const sum = (orders: Order[], f: (o: Order) => number) => Math.round(orders.reduce((a, o) => a + f(o), 0) * 100) / 100;
+
+/** Charges Wakilni takes off a cashbox that aren't a delivery (annual service fee, part paid in LBP…), not paid yet. */
+export const openCharges = (charges: WakilniCharge[]) => charges.filter((c) => !c.paid_at);
+export const sumCharges = (charges: WakilniCharge[]) => Math.round(charges.reduce((a, c) => a + c.amount, 0) * 100) / 100;
