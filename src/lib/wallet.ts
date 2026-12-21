@@ -1,10 +1,18 @@
 import type { Order } from "./types";
 
-/** What Wakilni keeps per delivery unless an order says otherwise. Set WAKILNI_FEE_USD in Vercel to change it. */
+/** Wakilni raised its fee from $4 to $5 on this day (Beirut time). Orders placed before it keep the old $4. */
+export const WAKILNI_FEE_CHANGED = "2026-12-21T00:00:00+02:00";
+const OLD_WAKILNI_FEE = 4;
+
+/** What Wakilni keeps per delivery now, unless an order says otherwise. Set WAKILNI_FEE_USD in Vercel to change it. */
 export const defaultWakilniFee = () => {
-  const n = Number(process.env.WAKILNI_FEE_USD ?? process.env.NEXT_PUBLIC_DELIVERY_FEE_USD ?? 4);
-  return Number.isFinite(n) && n >= 0 ? n : 4;
+  const n = Number(process.env.WAKILNI_FEE_USD ?? process.env.NEXT_PUBLIC_DELIVERY_FEE_USD ?? 5);
+  return Number.isFinite(n) && n >= 0 ? n : 5;
 };
+
+/** The default fee for one order: the old $4 for orders placed before the change, the current fee after. */
+export const defaultFeeFor = (o: Order) =>
+  new Date(o.created_at).getTime() < new Date(WAKILNI_FEE_CHANGED).getTime() ? OLD_WAKILNI_FEE : defaultWakilniFee();
 
 /**
  * Delivered by Wakilni: marked so, or not marked as delivered by hand and either sent to Wakilni or delivered
@@ -13,7 +21,7 @@ export const defaultWakilniFee = () => {
 export const byWakilni = (o: Order) =>
   o.courier ? o.courier === "wakilni" : o.delivery_status === "sent" || (o.status === "delivered" && !!o.address?.trim());
 
-export const feeOf = (o: Order) => (o.wakilni_fee ?? defaultWakilniFee());
+export const feeOf = (o: Order) => (o.wakilni_fee ?? defaultFeeFor(o));
 
 /** Cash Wakilni collected for the order, minus what it keeps. */
 export const netOf = (o: Order) => Math.round((o.total - feeOf(o)) * 100) / 100;
