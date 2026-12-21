@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { BannerSettings, SlideBackground } from "@/lib/types";
+import { imgProps } from "@/lib/img";
 
 export type ProductSlide = { id: string; href: string; name: string; price: string; image: string; label: string };
 
@@ -19,7 +20,7 @@ export function slideBackground(b: BannerSettings | undefined, key: string): Sli
 export function Backdrop({ bg }: { bg?: SlideBackground }) {
   if (!bg?.image) return null;
   return (
-    <img src={bg.image} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+    <img {...imgProps(bg.image, "(min-width: 1280px) 1200px, 100vw")} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover"
       style={{ opacity: bg.opacity / 100, objectPosition: `${bg.x}% ${bg.y}%` }} />
   );
 }
@@ -71,7 +72,7 @@ export default function HeroSlider({ main, products, interval = 5000, background
                 <Link href={p.href} className="btn btn-pink mt-6">Shop now</Link>
               </div>
               <div className="order-1 flex justify-center md:order-2">
-                <img src={p.image} alt={p.name} className="max-h-[300px] w-auto rounded-2xl object-contain sm:max-h-[360px]" loading={k === 0 ? "eager" : "lazy"} />
+                <img {...imgProps(p.image, "(min-width: 768px) 40vw, 90vw", 1080)} alt={p.name} className="max-h-[300px] w-auto rounded-2xl object-contain sm:max-h-[360px]" loading={k === 0 ? "eager" : "lazy"} />
               </div>
             </div>
           </div>

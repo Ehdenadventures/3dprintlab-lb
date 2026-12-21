@@ -4,6 +4,7 @@ import { useColour } from "./ColourContext";
 import type { Media } from "@/lib/types";
 import { CubeIcon } from "./Icons";
 import ModelViewer from "./ModelViewer";
+import { imgProps } from "@/lib/img";
 
 export default function ProductMedia({ media: all, name, colourImages = {}, colourHex = {} }: {
   media: Media[]; name: string; colourImages?: Record<string, string>; colourHex?: Record<string, string>;
@@ -34,8 +35,9 @@ export default function ProductMedia({ media: all, name, colourImages = {}, colo
         ) : m.type === "video" ? (
           <video key={m.url} src={m.url} className="h-full w-full object-cover" autoPlay muted loop playsInline controls />
         ) : (
+          // Whole photo shown (not cropped to the square), so tall or wide product shots fit.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={m.url} alt={i === 0 ? name : `${name}, photo ${i + 1}`} fetchPriority={i === start ? "high" : undefined} className="h-full w-full object-cover" />
+          <img {...imgProps(m.url, "(min-width: 768px) 50vw, 100vw")} alt={i === 0 ? name : `${name}, photo ${i + 1}`} fetchPriority={i === start ? "high" : undefined} className="h-full w-full bg-white object-contain" />
         )}
         {model && !show3d && (
           <button type="button" onClick={() => setShow3d(true)}
@@ -50,13 +52,11 @@ export default function ProductMedia({ media: all, name, colourImages = {}, colo
             <button key={x.url} onClick={() => pick(j)} aria-label={`Show ${x.type} ${j + 1}`}
               className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${j === i && !show3d ? "border-accent" : "border-line"}`}>
               {x.type === "video" ? (
-                <>
-                  <video src={x.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">▶</span>
-                </>
+                // A play tile instead of a tiny video: the video only downloads when the customer opens it.
+                <span className="absolute inset-0 flex items-center justify-center bg-ink/70 text-xl text-white">▶</span>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={x.url} alt="" className="h-full w-full object-cover" />
+                <img {...imgProps(x.url, "64px", 384)} alt="" className="h-full w-full object-cover" />
               )}
             </button>
           ))}

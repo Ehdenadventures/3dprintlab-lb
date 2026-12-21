@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { CubeIcon } from "@/components/Icons";
 import FreeDeliveryNote from "@/components/FreeDeliveryNote";
+import { imgProps } from "@/lib/img";
 
 const money = (n: number) => `$${(Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "")}`;
 
@@ -25,7 +26,7 @@ export default function CartPage() {
             <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-surface-2">
               {l.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={l.image} alt="" className="h-full w-full object-cover" />
+                <img {...imgProps(l.image, "80px", 384)} alt="" className="h-full w-full object-cover" />
               ) : (
                 <div className="layers flex h-full w-full items-center justify-center text-ink-3"><CubeIcon className="h-7 w-7" /></div>
               )}

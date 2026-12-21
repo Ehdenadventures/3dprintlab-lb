@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { isSoldOut, priceLabel } from "@/lib/stock";
 import { CubeIcon } from "./Icons";
+import { imgProps } from "@/lib/img";
 
 export function cover(p: Product) {
   return p.media.find((m) => m.type === "image")?.url;
@@ -14,7 +15,7 @@ export default function ProductCard({ p }: { p: Product }) {
       <div className="relative aspect-square overflow-hidden bg-surface-2">
         {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+          <img {...imgProps(img, "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw", 1080)} alt={p.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
         ) : (
           <div className="layers flex h-full w-full items-center justify-center text-ink-3">
             <CubeIcon />

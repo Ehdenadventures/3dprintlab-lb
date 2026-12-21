@@ -10,6 +10,7 @@ import HeroSlider from "@/components/HeroSlider";
 import Logo from "@/components/Logo";
 import { categoryTree, getBanner, getCategories, getHome, getProducts } from "@/lib/data";
 import { site } from "@/lib/site";
+import { imgProps } from "@/lib/img";
 
 export const revalidate = 60;
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -68,7 +69,7 @@ export default async function Home() {
                   <div className="relative h-28 overflow-hidden bg-[#283189]">
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={img} alt={c.name} loading="lazy" className="h-full w-full object-cover opacity-90 transition duration-300 group-hover:scale-105 group-hover:opacity-100" />
+                      <img {...imgProps(img, "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw", 1080)} alt={c.name} loading="lazy" className="h-full w-full object-cover opacity-90 transition duration-300 group-hover:scale-105 group-hover:opacity-100" />
                     ) : (
                       <div className="flex h-full items-center justify-center bg-[repeating-linear-gradient(0deg,rgb(255_255_255/.08)_0_3px,transparent_3px_10px)] text-[#ff8a52]">
                         <CubeIcon className="h-12 w-12" />
