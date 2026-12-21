@@ -35,8 +35,9 @@ export default function ProductMedia({ media: all, name, colourImages = {}, colo
         ) : m.type === "video" ? (
           <video key={m.url} src={m.url} className="h-full w-full object-cover" autoPlay muted loop playsInline controls />
         ) : (
+          // Whole photo shown (not cropped to the square), so tall or wide product shots fit.
           // eslint-disable-next-line @next/next/no-img-element
-          <img {...imgProps(m.url, "(min-width: 768px) 50vw, 100vw")} alt={i === 0 ? name : `${name}, photo ${i + 1}`} fetchPriority={i === start ? "high" : undefined} className="h-full w-full object-cover" />
+          <img {...imgProps(m.url, "(min-width: 768px) 50vw, 100vw")} alt={i === 0 ? name : `${name}, photo ${i + 1}`} fetchPriority={i === start ? "high" : undefined} className="h-full w-full bg-white object-contain" />
         )}
         {model && !show3d && (
           <button type="button" onClick={() => setShow3d(true)}
