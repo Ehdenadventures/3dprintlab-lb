@@ -12,6 +12,7 @@ import { getCategories, getProductBySlug, getProductSeo, getProducts } from "@/l
 import { DEFAULT_SHARE_IMAGE, breadcrumbJsonLd, ldJson, productDescription, productJsonLd, productTitle } from "@/lib/seo";
 import { alsoBuy, productVideos, site, whatsappLink } from "@/lib/site";
 import { isSoldOut, priceLabel } from "@/lib/stock";
+import { imgProps } from "@/lib/img";
 
 export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
@@ -108,7 +109,7 @@ export default async function ProductPage({ params }: Props) {
                   <Link href={`/p/${x.slug}`} className="group flex items-center gap-4">
                     <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-surface-2">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {img && <img src={img} alt={x.name} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />}
+                      {img && <img {...imgProps(img, "96px", 384)} alt={x.name} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />}
                     </div>
                     <div>
                       <h3 className="font-semibold leading-snug group-hover:underline">{x.name}</h3>
