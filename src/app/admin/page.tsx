@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getOrders } from "@/lib/data";
+import { getOrders, getWakilniCharges } from "@/lib/data";
 import { money } from "@/lib/site";
 import { ORDER_STATUSES, SOURCE_LABEL, STATUS_LABEL, type Order, type OrderStatus } from "@/lib/types";
 import { wakilniConfigured, wakilniMissing } from "@/lib/wakilni";
-import { byWakilni, netOf, owedOrders, sum } from "@/lib/wallet";
+import { byWakilni, netOf, openCharges, owedOrders, sum, sumCharges } from "@/lib/wallet";
 import AdminNav from "./AdminNav";
 import DeleteOrderButton from "./DeleteOrderButton";
 import { deleteOrderAction, sendToWakilniAction, setOrderStatusAction, toggleItemPrintedAction } from "./actions";
@@ -80,6 +80,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const wak = wakilniConfigured();
   const needsSql = orders.some((o) => (o as Order & { sourceMissing?: boolean }).sourceMissing);
   const owed = owedOrders(orders);
+  const owedTotal = Math.round((sum(owed, netOf) - sumCharges(openCharges(await getWakilniCharges()))) * 100) / 100;
   const count = (statuses: readonly string[]) => orders.filter((o) => statuses.includes(o.status)).length;
   return (
     <>
@@ -91,7 +92,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             <p className="text-sm text-ink-3">{open.length} open · {orders.length} total · {money(open.reduce((a, o) => a + o.total, 0))} to collect</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/admin/wakilni" className="btn">Wakilni owes you <b className="ml-1">{money(sum(owed, netOf))}</b></Link>
+            <Link href="/admin/wakilni" className="btn">Wakilni owes you <b className="ml-1">{money(owedTotal)}</b></Link>
             <Link href="/admin/orders/new" className="btn btn-primary">+ Add order</Link>
           </div>
         </div>

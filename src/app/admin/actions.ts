@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, login, logout } from "@/lib/auth";
 import {
   deleteCategory, deletePost, movePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
-  takeStock, updateOrder, saveBanner, saveHome, createOrder, getProductById,
+  takeStock, updateOrder, getWakilniCharges, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
 import { cleanMaterials, cleanVariants, unitPrice } from "@/lib/stock";
@@ -324,6 +324,11 @@ export async function wakilniPaidAction(fd: FormData) {
     const o = await getOrder(id);
     if (o && o.status === "delivered" && byWakilni(o) && !o.wakilni_paid_at) await updateOrder(o.id, { wakilni_paid_at: at });
   }
+  const chargeIds = new Set(fd.getAll("charge").map(String));
+  if (chargeIds.size) {
+    const charges = await getWakilniCharges();
+    await saveWakilniCharges(charges.map((c) => (chargeIds.has(c.id) && !c.paid_at ? { ...c, paid_at: at } : c)));
+  }
   revalidatePath("/admin");
   revalidatePath("/admin/wakilni");
 }
@@ -345,5 +350,39 @@ export async function wakilniFeeAction(fd: FormData) {
   const n = Number(raw);
   if (!o || (raw && !(n >= 0))) return;
   await updateOrder(o.id, { wakilni_fee: raw ? Math.round(n * 100) / 100 : null });
+  revalidatePath("/admin/wakilni");
+}
+
+/** Adds a cashbox line that isn't a delivery (annual service fee, part paid in LBP…). */
+export async function addWakilniChargeAction(fd: FormData) {
+  await requireAdmin();
+  const label = String(fd.get("label") ?? "").trim().slice(0, 120);
+  const amount = Number(fd.get("amount"));
+  const date = String(fd.get("date") ?? "");
+  if (!label || !Number.isFinite(amount) || amount === 0) return;
+  const charges = await getWakilniCharges();
+  charges.push({
+    id: crypto.randomUUID(), label, amount: Math.round(amount * 100) / 100, paid_at: null,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10),
+  });
+  await saveWakilniCharges(charges);
+  revalidatePath("/admin");
+  revalidatePath("/admin/wakilni");
+}
+
+export async function deleteWakilniChargeAction(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  await saveWakilniCharges((await getWakilniCharges()).filter((c) => c.id !== id));
+  revalidatePath("/admin");
+  revalidatePath("/admin/wakilni");
+}
+
+/** Undo a payment for a charge: it goes back to open. */
+export async function wakilniChargeUnpaidAction(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  await saveWakilniCharges((await getWakilniCharges()).map((c) => (c.id === id ? { ...c, paid_at: null } : c)));
+  revalidatePath("/admin");
   revalidatePath("/admin/wakilni");
 }
