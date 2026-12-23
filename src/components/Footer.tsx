@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { instagramUrl, site, whatsappLink } from "@/lib/site";
+import { getCategories } from "@/lib/data";
 import Logo from "./Logo";
 import { FacebookIcon, InstagramIcon, TikTokIcon, WhatsAppIcon } from "./Icons";
 
-export default function Footer() {
+export default async function Footer() {
+  // Main categories as they are now in admin, so the footer never links to a removed one.
+  const tops = (await getCategories()).filter((c) => !c.parent_id);
   const wa = whatsappLink("Hi 3D PrintLab LB, I have a question");
   const social = [
     site.instagram && { href: instagramUrl, label: `@${site.instagram}`, Icon: InstagramIcon },
@@ -21,9 +24,7 @@ export default function Footer() {
         <div className="text-sm">
           <p className="font-semibold">Shop</p>
           <ul className="mt-2 space-y-1 text-ink-2">
-            <li><Link href="/c/sports" className="hover:text-ink">Sports</Link></li>
-            <li><Link href="/c/everyday-use" className="hover:text-ink">Everyday Use</Link></li>
-            <li><Link href="/c/souvenirs" className="hover:text-ink">Souvenirs</Link></li>
+            {tops.map((c) => <li key={c.id}><Link href={`/c/${c.slug}`} className="hover:text-ink">{c.name}</Link></li>)}
             <li><Link href="/custom" className="hover:text-ink">Custom orders</Link></li>
             <li><Link href="/ig" className="hover:text-ink">Shop our Instagram</Link></li>
           </ul>

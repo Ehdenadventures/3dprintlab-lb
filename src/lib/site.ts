@@ -4,7 +4,9 @@ const env = (k: string, d = "") => process.env[k] || d;
 export const site = {
   name: "3D PrintLab LB",
   tagline: "Designed and 3D printed in Lebanon",
-  url: env("NEXT_PUBLIC_SITE_URL", "https://3dprintlab-lb.com"),
+  // The address the shop is served on. Vercel sends 3dprintlab-lb.com to www, so Google must be told the www
+  // address in canonical links and the sitemap. Set here so an old Vercel setting can't override it.
+  url: "https://www.3dprintlab-lb.com",
   // WhatsApp number in international format without + or spaces, e.g. 96170123456
   // Shop WhatsApp (country code + number, no + or spaces). Set here so an old Vercel setting can't override it.
   whatsapp: "96179499268",
