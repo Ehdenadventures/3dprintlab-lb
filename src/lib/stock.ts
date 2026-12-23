@@ -1,4 +1,4 @@
-import type { Material, Product, Variant } from "./types";
+import type { Material, Product, Size, Variant } from "./types";
 import { money } from "./site";
 
 /** Safe to use in the browser and on the server. null = no limit. */
@@ -53,23 +53,40 @@ export function cleanMaterials(raw: unknown): Material[] {
   return out.slice(0, 20);
 }
 
-type Priced = Pick<Product, "price" | "variants" | "materials">;
-const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
-
-/** Price of one piece with the picked filament type and colour. */
-export function unitPrice(p: Priced, colour?: string, material?: string) {
-  const c = p.variants.find((v) => v.name === colour)?.extra ?? 0;
-  const m = (p.materials ?? []).find((x) => x.name === material)?.extra ?? 0;
-  return cents(p.price + c + m);
+export function cleanSizes(raw: unknown): Size[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Size[] = [];
+  for (const r of raw as Record<string, unknown>[]) {
+    const name = String(r?.name ?? "").trim().slice(0, 40);
+    const price = Number(r?.price);
+    if (!name || seen.has(name.toLowerCase()) || r?.price === "" || r?.price == null || !Number.isFinite(price) || price < 0) continue;
+    seen.add(name.toLowerCase());
+    out.push({ name, price: Math.min(1000000, Math.round(price * 100) / 100) });
+  }
+  return out.slice(0, 20);
 }
 
-/** Cheapest and dearest price over the filament types and the colours still in stock. */
+type Priced = Pick<Product, "price" | "variants" | "materials"> & { sizes?: Size[] };
+const cents = (n: number) => Math.max(0, Math.round(n * 100) / 100);
+
+/** Price of one piece with the picked size, filament type and colour. A size's price replaces the product price. */
+export function unitPrice(p: Priced, colour?: string, material?: string, size?: string) {
+  const base = (p.sizes ?? []).find((s) => s.name === size)?.price ?? p.price;
+  const c = p.variants.find((v) => v.name === colour)?.extra ?? 0;
+  const m = (p.materials ?? []).find((x) => x.name === material)?.extra ?? 0;
+  return cents(base + c + m);
+}
+
+/** Cheapest and dearest price over the sizes, the filament types and the colours still in stock. */
 export function priceRange(p: Priced) {
+  const sizes = (p.sizes ?? []).map((s) => s.price);
   const mats = (p.materials ?? []).map((m) => m.extra);
   const cols = p.variants.filter((v) => v.stock !== 0).map((v) => v.extra ?? 0);
   const lo = (xs: number[]) => (xs.length ? Math.min(...xs) : 0);
   const hi = (xs: number[]) => (xs.length ? Math.max(...xs) : 0);
-  return { min: cents(p.price + lo(mats) + lo(cols)), max: cents(p.price + hi(mats) + hi(cols)) };
+  const base = sizes.length ? sizes : [p.price];
+  return { min: cents(lo(base) + lo(mats) + lo(cols)), max: cents(hi(base) + hi(mats) + hi(cols)) };
 }
 
 /** "$12", or "From $12" when the options change the price. */

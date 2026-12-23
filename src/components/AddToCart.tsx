@@ -1,7 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import Link from "next/link";
-import type { Material, Variant } from "@/lib/types";
+import type { Material, Size, Variant } from "@/lib/types";
 import { money } from "@/lib/site";
 import { extraLabel, unitPrice } from "@/lib/stock";
 import { useCart } from "./CartProvider";
@@ -13,6 +13,7 @@ type Props = {
   stock: number | null;
   colours: Variant[];
   materials?: Material[];
+  sizes?: Size[];
 };
 
 export default function AddToCart(p: Props) {
@@ -28,16 +29,46 @@ export default function AddToCart(p: Props) {
   const localMat = useState(materials[0]?.name ?? "");
   const [material, setMaterial] = shared ? [shared.material, shared.setMaterial] : localMat;
   const chosenMat = materials.find((m) => m.name === material);
-  const price = unitPrice({ price: p.price, variants: p.colours, materials }, colour, chosenMat?.name);
+  const sizes = p.sizes ?? [];
+  const localSize = useState(sizes[0]?.name ?? "");
+  const [size, setSize] = shared ? [shared.size, shared.setSize] : localSize;
+  const chosenSize = sizes.find((s) => s.name === size);
+  const price = unitPrice({ price: p.price, variants: p.colours, materials, sizes }, colour, chosenMat?.name, chosenSize?.name);
+  /** A size's price with the filament and colour picked now. */
+  const priceFor = (s: Size) => unitPrice({ price: p.price, variants: p.colours, materials, sizes }, colour, chosenMat?.name, s.name);
 
   const chosen = p.colours.find((c) => c.name === colour);
   const left = p.colours.length ? (chosen ? chosen.stock : 0) : p.stock;
   const max = Math.min(99, left ?? 99);
   const needsText = p.personalizable && !text.trim();
-  const blocked = needsText || (p.colours.length > 0 && !chosen) || (materials.length > 0 && !chosenMat) || left === 0;
+  const blocked = needsText || (p.colours.length > 0 && !chosen) || (materials.length > 0 && !chosenMat) || (sizes.length > 0 && !chosenSize) || left === 0;
 
   return (
     <div className="mt-6 space-y-4">
+      {sizes.length > 0 && (
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold">
+            Size: <span className="font-normal text-ink-2">{size || "choose one"}</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {sizes.map((s) => {
+              const on = s.name === size;
+              return (
+                <button
+                  key={s.name}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => { setSize(s.name); setAdded(false); }}
+                  className={`rounded-full border px-3 py-1.5 text-sm transition ${on ? "border-accent ring-2 ring-accent" : "border-line hover:border-ink-3"}`}
+                >
+                  {s.name}
+                  <span className="ml-1.5 text-ink-3">{money(priceFor(s))}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       {materials.length > 0 && (
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">
@@ -110,11 +141,11 @@ export default function AddToCart(p: Props) {
           className="btn btn-primary flex-1"
           disabled={blocked}
           onClick={() => {
-            add({ productId: p.productId, slug: p.slug, name: p.name, price, image: chosen?.image ?? p.image, personalization: text, colour: chosen?.name, material: chosenMat?.name }, qty);
+            add({ productId: p.productId, slug: p.slug, name: p.name, price, image: chosen?.image ?? p.image, personalization: text, colour: chosen?.name, material: chosenMat?.name, size: chosenSize?.name }, qty);
             setAdded(true);
           }}
         >
-          Add to cart{(materials.length > 0 || p.colours.some((c) => c.extra)) && ` · ${money(price * qty)}`}
+          Add to cart{(sizes.length > 1 || materials.length > 0 || p.colours.some((c) => c.extra)) && ` · ${money(price * qty)}`}
         </button>
       </div>
       {added && (

@@ -34,7 +34,7 @@ export default function CheckoutForm() {
         city: String(fd.get("city")),
         address: String(fd.get("address")),
         notes: String(fd.get("notes") ?? ""),
-        items: lines.map((l) => ({ productId: l.productId, qty: l.qty, personalization: l.personalization, colour: l.colour, material: l.material })),
+        items: lines.map((l) => ({ productId: l.productId, qty: l.qty, personalization: l.personalization, colour: l.colour, material: l.material, size: l.size })),
       });
       if (!res.ok) return setError(res.error);
       clear();
@@ -60,7 +60,7 @@ export default function CheckoutForm() {
         <ul className="mt-3 space-y-2 text-sm">
           {lines.map((l) => (
             <li key={l.key} className="flex justify-between gap-2">
-              <span>{l.qty} × {l.name}{l.material && <span className="block text-xs text-ink-3">Filament: {l.material}</span>}{l.colour && <span className="block text-xs text-ink-3">Colour: {l.colour}</span>}{l.personalization && <span className="block text-xs text-ink-3">Name: {l.personalization}</span>}</span>
+              <span>{l.qty} × {l.name}{l.size && <span className="block text-xs text-ink-3">Size: {l.size}</span>}{l.material && <span className="block text-xs text-ink-3">Filament: {l.material}</span>}{l.colour && <span className="block text-xs text-ink-3">Colour: {l.colour}</span>}{l.personalization && <span className="block text-xs text-ink-3">Name: {l.personalization}</span>}</span>
               <span className="font-semibold">{money(l.qty * l.price)}</span>
             </li>
           ))}

@@ -14,6 +14,7 @@ export default async function NewOrder({ searchParams }: { searchParams: Promise
       id: p.id, name: p.name, price: p.price,
       colours: p.variants.map((v) => ({ name: v.name, extra: v.extra ?? 0 })),
       materials: p.materials.map((m) => ({ name: m.name, extra: m.extra })),
+      sizes: p.sizes.map((s) => ({ name: s.name, price: s.price })),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return (

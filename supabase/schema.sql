@@ -31,6 +31,8 @@ create table if not exists products (
   variants jsonb not null default '[]'::jsonb,
   -- filament types: list of {"name": "PETG", "extra": 2}; extra is added to the price
   materials jsonb not null default '[]'::jsonb,
+  -- sizes: list of {"name": "Large", "price": 15}; a size's price replaces the price
+  sizes jsonb not null default '[]'::jsonb,
   -- list of {"type": "image" | "video", "url": "..."}; the first image is the cover
   media jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()

@@ -59,7 +59,7 @@ function printList(orders: Order[]) {
     if (!["new", "printing"].includes(o.status)) continue;
     for (const i of o.items) {
       if (i.printed) continue;
-      const label = [i.name, i.colour, i.material].filter(Boolean).join(" · ");
+      const label = [i.name, i.size, i.colour, i.material].filter(Boolean).join(" · ");
       const r = rows.get(label) ?? { label, qty: 0, names: [], orders: new Set<number>() };
       r.qty += i.qty;
       if (i.personalization) r.names.push(i.personalization);
@@ -191,7 +191,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                           {i.printed ? "✓" : ""}
                         </button>
                         <span className={i.printed ? "text-ink-3 line-through" : ""}>
-                          {i.qty} × {i.name}{i.material && <b> · {i.material}</b>}{i.colour && <b> · {i.colour}</b>}{i.personalization && <b> · “{i.personalization}”</b>} <span className="text-ink-3">({money(i.price)})</span>
+                          {i.qty} × {i.name}{i.size && <b> · {i.size}</b>}{i.material && <b> · {i.material}</b>}{i.colour && <b> · {i.colour}</b>}{i.personalization && <b> · “{i.personalization}”</b>} <span className="text-ink-3">({money(i.price)})</span>
                         </span>
                       </form>
                     </li>

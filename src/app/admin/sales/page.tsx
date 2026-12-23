@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getOrderCosts, getOrders, getOtherDeliveries, getProductCosts, type OtherDelivery } from "@/lib/data";
+import { getOrderCosts, getOrders, getOtherDeliveries, getProductCosts, sizeCostKey, type OtherDelivery } from "@/lib/data";
 import { money } from "@/lib/site";
 import type { Order } from "@/lib/types";
 import { byWakilni, feeOf, sum } from "@/lib/wallet";
@@ -64,7 +64,8 @@ const costOf = (o: Order, c: Costs): number | null => {
   if (c.order[o.id] !== undefined) return c.order[o.id];
   let total = 0;
   for (const i of o.items) {
-    const each = i.product_id ? c.product[i.product_id] : undefined;
+    // A size's own cost if it has one, else the product's cost.
+    const each = !i.product_id ? undefined : (i.size ? c.product[sizeCostKey(i.product_id, i.size)] : undefined) ?? c.product[i.product_id];
     if (each === undefined) return null;
     total += each * i.qty;
   }
@@ -225,7 +226,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                     <b>#{o.number}</b> · {o.customer_name}
                     <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{channelOf(o) === "other" && otherOf(o)!.company ? `Delivered by ${otherOf(o)!.company}` : CHANNELS.find((c) => c.key === channelOf(o))!.label}</span>
                     <br />
-                    <span className="text-ink-3">{day(o.created_at)} · {o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}</span>
+                    <span className="text-ink-3">{day(o.created_at)} · {o.items.map((i) => `${i.qty} × ${i.name}${i.size ? ` (${i.size})` : ""}`).join(", ")}</span>
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-3">
                     <span className="text-right">
