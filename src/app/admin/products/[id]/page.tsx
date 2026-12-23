@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { getCategories, getProductById, getProductSeo, isDemo } from "@/lib/data";
+import { getCategories, getProductById, getProductSeo, getProductCosts, isDemo } from "@/lib/data";
 import { productDescription, productTitle } from "@/lib/seo";
 import AdminNav from "../../AdminNav";
 import ProductForm from "./ProductForm";
@@ -14,6 +14,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
   if (id !== "new" && !product) notFound();
   const cats = await getCategories({ includeHidden: true });
   const seo = product ? await getProductSeo(product.id) : undefined;
+  const cost = product ? (await getProductCosts())[product.id] : undefined;
   // What Google shows when the boxes are left empty.
   const auto = product
     ? { title: productTitle(product), description: productDescription(product, cats.find((c) => c.id === product.category_id)) }
@@ -27,7 +28,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
     <>
       <AdminNav active="products" />
       <main className="mx-auto max-w-3xl px-4 py-6">
-        <ProductForm product={product} categories={options} uploads={!isDemo()} seo={seo} autoSeo={auto} />
+        <ProductForm product={product} categories={options} uploads={!isDemo()} seo={seo} autoSeo={auto} cost={cost} />
       </main>
     </>
   );

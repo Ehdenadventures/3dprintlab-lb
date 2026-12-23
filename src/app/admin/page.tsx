@@ -33,6 +33,7 @@ const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; courie
 
 const SOURCE_STYLE: Record<string, string> = {
   website: "bg-accent-soft text-accent",
+  shop: "bg-[#f59e0b]/20 text-[#a86400]",
   whatsapp: "bg-[#25d366]/15 text-[#128c4a]",
   instagram: "bg-[#e1306c]/15 text-[#c1275a]",
   facebook: "bg-[#1877f2]/15 text-[#1662c4]",
@@ -93,6 +94,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/admin/wakilni" className="btn">Wakilni owes you <b className="ml-1">{money(owedTotal)}</b></Link>
+            <Link href="/admin/orders/new?source=shop" className="btn">+ Shop sale</Link>
             <Link href="/admin/orders/new" className="btn btn-primary">+ Add order</Link>
           </div>
         </div>
@@ -202,18 +204,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   )}
                   {o.status === "delivered" && (
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-ink-2">Delivered by <b>{byWakilni(o) ? "Wakilni" : "me"}</b></span>
+                      <span className="text-ink-2">{o.source === "shop" ? <b>Sold in the shop</b> : <>Delivered by <b>{byWakilni(o) ? "Wakilni" : "me"}</b></>}</span>
                       {byWakilni(o) && (
                         <Link href="/admin/wakilni" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${o.wakilni_paid_at ? "bg-[#25d366]/15 text-[#128c4a]" : "bg-[#f59e0b]/20 text-[#a86400]"}`}>
                           {o.wakilni_paid_at ? "Wakilni paid" : `Wakilni owes ${money(netOf(o))}`}
                         </Link>
                       )}
-                      <form action={setOrderStatusAction}>
+                      {o.source !== "shop" && <form action={setOrderStatusAction}>
                         <input type="hidden" name="id" value={o.id} />
                         <input type="hidden" name="status" value="delivered" />
                         <input type="hidden" name="courier" value={byWakilni(o) ? "self" : "wakilni"} />
                         <button className="text-xs text-ink-3 underline">{byWakilni(o) ? "I delivered it" : "Wakilni delivered it"}</button>
-                      </form>
+                      </form>}
                     </span>
                   )}
                   {(o.status === "cancelled" || (o.status === "delivered" && !(byWakilni(o) && !o.wakilni_paid_at))) && (

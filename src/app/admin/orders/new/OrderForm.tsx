@@ -13,9 +13,10 @@ let nextKey = 1;
 const blank = (): Line => ({ key: nextKey++, product_id: "", name: "", qty: 1, price: NaN, colour: "", material: "", personalization: "" });
 const round = (n: number) => Math.round(n * 100) / 100;
 
-export default function OrderForm({ products, deliveryFee }: { products: P[]; deliveryFee: number }) {
+export default function OrderForm({ products, deliveryFee, initialSource = "whatsapp" }: { products: P[]; deliveryFee: number; initialSource?: string }) {
   const router = useRouter();
-  const [source, setSource] = useState<string>("whatsapp");
+  const [source, setSource] = useState<string>(initialSource);
+  const inShop = source === "shop";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
@@ -36,7 +37,7 @@ export default function OrderForm({ products, deliveryFee }: { products: P[]; de
   const priceOf = (l: Line) => (Number.isNaN(l.price) ? autoPrice(l) : l.price);
   const set = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const subtotal = round(lines.reduce((a, l) => a + priceOf(l) * (l.qty || 0), 0));
-  const total = round(subtotal + (Number(fee) || 0));
+  const total = round(subtotal + (inShop ? 0 : Number(fee) || 0));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -48,21 +49,22 @@ export default function OrderForm({ products, deliveryFee }: { products: P[]; de
         colour: l.colour, material: l.material, personalization: l.personalization,
       }));
     start(async () => {
-      const r = await addOrderAction({ source, name, phone, city, address, notes, delivery_fee: Number(fee) || 0, items });
+      const r = await addOrderAction({ source, name, phone, city, address, notes, delivery_fee: inShop ? 0 : Number(fee) || 0, items });
       if (r.error) setError(r.error);
-      else router.push(`/admin?tab=new&added=${r.number}`);
+      else router.push(inShop ? `/admin/sales?added=${r.number}` : `/admin?tab=new&added=${r.number}`);
     });
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Add order</h1>
+        <h1 className="text-2xl font-bold">{inShop ? "Shop sale" : "Add order"}</h1>
         <Link href="/admin" className="text-sm text-ink-2 underline">Back to orders</Link>
       </div>
 
       <fieldset>
         <legend className="text-sm font-semibold">Where did it come from?</legend>
+        {inShop && <p className="mt-1 text-sm text-ink-3">Someone bought it at the shop: no delivery, and it&apos;s saved as done and paid.</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           {ORDER_SOURCES.filter((s) => s !== "website").map((s) => (
             <button
@@ -78,18 +80,22 @@ export default function OrderForm({ products, deliveryFee }: { products: P[]; de
       </fieldset>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">Customer name *
-          <input className="input mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} required />
+        <label className="block text-sm font-semibold">Customer name{inShop ? " (optional)" : " *"}
+          <input className="input mt-1 w-full" value={name} onChange={(e) => setName(e.target.value)} required={!inShop} />
         </label>
         <label className="block text-sm font-semibold">Phone
           <input className="input mt-1 w-full" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="70 123 456" />
         </label>
-        <label className="block text-sm font-semibold">Area / city
-          <input className="input mt-1 w-full" value={city} onChange={(e) => setCity(e.target.value)} />
-        </label>
-        <label className="block text-sm font-semibold">Address
-          <input className="input mt-1 w-full" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Leave empty for pick-up" />
-        </label>
+        {!inShop && (
+          <>
+            <label className="block text-sm font-semibold">Area / city
+              <input className="input mt-1 w-full" value={city} onChange={(e) => setCity(e.target.value)} />
+            </label>
+            <label className="block text-sm font-semibold">Address
+              <input className="input mt-1 w-full" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Leave empty for pick-up" />
+            </label>
+          </>
+        )}
       </div>
 
       <section className="space-y-3">
@@ -151,10 +157,12 @@ export default function OrderForm({ products, deliveryFee }: { products: P[]; de
         <button type="button" onClick={() => setLines((ls) => [...ls, blank()])} className="btn text-sm">+ Another item</button>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
-        <label className="block text-sm font-semibold">Delivery fee ($)
-          <input className="input mt-1 w-full" type="number" min={0} step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} />
-        </label>
+      <div className={`grid gap-3 ${inShop ? "" : "sm:grid-cols-[10rem_1fr]"}`}>
+        {!inShop && (
+          <label className="block text-sm font-semibold">Delivery fee ($)
+            <input className="input mt-1 w-full" type="number" min={0} step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} />
+          </label>
+        )}
         <label className="block text-sm font-semibold">Note
           <input className="input mt-1 w-full" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Deadline, paid already, gift…" />
         </label>
@@ -163,7 +171,7 @@ export default function OrderForm({ products, deliveryFee }: { products: P[]; de
       {error && <p className="text-sm text-bad">{error}</p>}
       <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
         <p className="text-lg font-bold">Total ${total}</p>
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save order"}</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : inShop ? "Save sale" : "Save order"}</button>
       </div>
     </form>
   );

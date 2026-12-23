@@ -2,7 +2,7 @@ import Link from "next/link";
 import { logoutAction } from "./actions";
 import { isDemo } from "@/lib/data";
 
-export default function AdminNav({ active }: { active: "orders" | "products" | "categories" | "posts" | "look" | "home" | "wakilni" }) {
+export default function AdminNav({ active }: { active: "orders" | "products" | "categories" | "posts" | "look" | "home" | "wakilni" | "sales" }) {
   const tab = (href: string, key: string, label: string) => (
     <Link href={href} className={`rounded-lg px-3 py-2 text-sm font-semibold ${active === key ? "bg-accent-soft text-accent" : "text-ink-2 hover:bg-surface-2"}`}>{label}</Link>
   );
@@ -12,6 +12,7 @@ export default function AdminNav({ active }: { active: "orders" | "products" | "
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
           <Link href="/admin" className="mr-3 font-extrabold">Shop admin</Link>
           {tab("/admin", "orders", "Orders")}
+          {tab("/admin/sales", "sales", "Sales")}
           {tab("/admin/wakilni", "wakilni", "Wakilni wallet")}
           {tab("/admin/products", "products", "Products")}
           {tab("/admin/categories", "categories", "Categories")}

@@ -529,3 +529,29 @@ export async function saveProductSeo(id: string, text: SeoText) {
   } else seo.products[id] = { title, description };
   await saveSetting("seo", cleanSeo(seo));
 }
+
+/* ---------------- costs (admin only: kept in settings, never sent to the shop) ---------------- */
+
+const cleanCosts = (raw: unknown) => {
+  const out: Record<string, number> = {};
+  if (raw && typeof raw === "object")
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 5000)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) out[k.slice(0, 64)] = Math.round(n * 100) / 100;
+    }
+  return out;
+};
+
+/** What one piece of each product costs you to make (by product id). */
+export const getProductCosts = async () => cleanCosts(await getSetting("product_costs"));
+/** What a whole sale cost you, typed on the Sales page (by order id). Wins over the product costs. */
+export const getOrderCosts = async () => cleanCosts(await getSetting("order_costs"));
+
+async function setCost(key: "product_costs" | "order_costs", id: string, cost: number | null) {
+  const all = cleanCosts(await getSetting(key));
+  if (cost === null || !Number.isFinite(cost) || cost < 0) delete all[id];
+  else all[id] = Math.round(cost * 100) / 100;
+  await saveSetting(key, all);
+}
+export const saveProductCost = (id: string, cost: number | null) => setCost("product_costs", id, cost);
+export const saveOrderCost = (id: string, cost: number | null) => setCost("order_costs", id, cost);

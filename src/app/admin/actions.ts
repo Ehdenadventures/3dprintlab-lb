@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, login, logout } from "@/lib/auth";
 import {
   deleteCategory, deletePost, movePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
-  takeStock, updateOrder, getWakilniCharges, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
+  takeStock, updateOrder, getWakilniCharges, saveProductCost, saveOrderCost, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
 import { cleanMaterials, cleanVariants, unitPrice } from "@/lib/stock";
@@ -52,6 +52,8 @@ export type ProductInput = {
   media: Media[];
   /** Google title and description; empty = written automatically. */
   seo?: SeoText;
+  /** What one piece costs you to make; null = not known. Admin only. */
+  cost?: number | null;
 };
 
 export async function saveProductAction(p: ProductInput): Promise<{ error?: string }> {
@@ -75,6 +77,7 @@ export async function saveProductAction(p: ProductInput): Promise<{ error?: stri
     });
     const id = p.id ?? (await getProductBySlug(slug, { includeHidden: true }))?.id;
     if (id && p.seo) await saveProductSeo(id, { title: String(p.seo.title ?? ""), description: String(p.seo.description ?? "") });
+    if (id && p.cost !== undefined) await saveProductCost(id, p.cost === null ? null : Number(p.cost));
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -231,6 +234,16 @@ export async function toggleItemPrintedAction(fd: FormData) {
   revalidatePath("/admin");
 }
 
+/** The cost of one sale, typed on the Sales page. Empty = work it out from the product costs. */
+export async function orderCostAction(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id") ?? "");
+  const raw = String(fd.get("cost") ?? "").trim();
+  if (!id) return;
+  await saveOrderCost(id, raw === "" ? null : Number(raw));
+  revalidatePath("/admin/sales");
+}
+
 export type ManualOrderInput = {
   source: string;
   name: string;
@@ -248,7 +261,8 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
   await requireAdmin();
   const t = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
   const source = (ORDER_SOURCES as readonly string[]).includes(input.source) ? (input.source as OrderSource) : "other";
-  const name = t(input.name, 80);
+  const inShop = source === "shop";
+  const name = t(input.name, 80) || (inShop ? "Shop customer" : "");
   if (!name) return { error: "Add the customer's name." };
   const items: OrderItem[] = [];
   for (const it of (input.items ?? []).slice(0, 50)) {
@@ -268,7 +282,8 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
   }
   if (!items.length) return { error: "Add at least one item." };
   const subtotal = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;
-  const delivery_fee = Math.max(0, Math.round((Number(input.delivery_fee) || 0) * 100) / 100);
+  // A sale in the shop has no delivery and is done the moment it's paid.
+  const delivery_fee = inShop ? 0 : Math.max(0, Math.round((Number(input.delivery_fee) || 0) * 100) / 100);
   try {
     await takeStock(items);
   } catch (e) {
@@ -279,6 +294,7 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
     const o = await createOrder({
       customer_name: name, phone: t(input.phone, 40), city: t(input.city, 80), address: t(input.address, 300), notes: t(input.notes, 500),
       items, subtotal, delivery_fee, total: subtotal + delivery_fee, source,
+      ...(inShop ? { status: "delivered" as const, address: "" } : {}),
     });
     refreshShop();
     return { number: o.number };

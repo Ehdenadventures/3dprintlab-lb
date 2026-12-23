@@ -22,9 +22,10 @@ const PRESETS: [string, string][] = [
   ["Pink", "#ec6fa8"], ["Gold", "#c9a227"], ["Silver", "#b8bcc2"],
 ];
 
-export default function ProductForm({ product, categories, uploads, seo, autoSeo }: {
-  product: Product | null; categories: Opt[]; uploads: boolean; seo?: SeoText; autoSeo: SeoText;
+export default function ProductForm({ product, categories, uploads, seo, autoSeo, cost: savedCost }: {
+  product: Product | null; categories: Opt[]; uploads: boolean; seo?: SeoText; autoSeo: SeoText; cost?: number;
 }) {
+  const [cost, setCost] = useState(savedCost === undefined ? "" : String(savedCost));
   const [google, setGoogle] = useState<SeoText>({ title: seo?.title ?? "", description: seo?.description ?? "" });
   const [f, setF] = useState({
     name: product?.name ?? "",
@@ -127,6 +128,7 @@ export default function ProductForm({ product, categories, uploads, seo, autoSeo
         materials: materials.filter((m) => m.name.trim()).map((m) => ({ name: m.name.trim(), extra: extraNum(m.extra) })),
         media: model ? [...media, { type: "model", url: model }] : media,
         seo: google,
+        cost: cost.trim() === "" ? null : Number(cost),
       });
       if (res?.error) setError(res.error);
     });
@@ -142,6 +144,9 @@ export default function ProductForm({ product, categories, uploads, seo, autoSeo
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="field"><label htmlFor="price">Price (USD)</label><input id="price" className="input" type="number" min="0" step="0.5" inputMode="decimal" value={f.price} onChange={set("price")} required />
           {(materials.length > 0 || colours.some((c) => extraNum(c.extra) !== 0)) && <span className="text-xs text-ink-3">Base price. Filament types and colours below can add to it.</span>}
+        </div>
+        <div className="field"><label htmlFor="cost">Your cost per piece (USD)</label><input id="cost" className="input" type="number" min="0" step="0.01" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="Not set" />
+          <span className="text-xs text-ink-3">Filament, power, parts. Only you see it; it works out your profit on the Sales page.</span>
         </div>
         <div className="field"><label htmlFor="cat">Category</label>
           <select id="cat" className="input" value={f.category_id} onChange={set("category_id")}>

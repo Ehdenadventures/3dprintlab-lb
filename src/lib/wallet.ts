@@ -16,9 +16,10 @@ export const defaultFeeFor = (_o: Order) => defaultWakilniFee();
 /**
  * Delivered by Wakilni: marked so, or not marked as delivered by hand and either sent to Wakilni or delivered
  * to an address (orders marked Delivered from the stage menu, or before the wallet existed, count as Wakilni).
+ * A sale made in the shop is never Wakilni's.
  */
 export const byWakilni = (o: Order) =>
-  o.courier ? o.courier === "wakilni" : o.delivery_status === "sent" || (o.status === "delivered" && !!o.address?.trim());
+  o.source === "shop" ? false : o.courier ? o.courier === "wakilni" : o.delivery_status === "sent" || (o.status === "delivered" && !!o.address?.trim());
 
 export const feeOf = (o: Order) => (o.wakilni_fee ?? defaultFeeFor(o));
 
