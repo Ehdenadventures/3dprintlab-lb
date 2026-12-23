@@ -19,10 +19,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const img = products.filter((p) => p.category_id && ids.has(p.category_id)).map(cover).find(Boolean);
   const title = categoryTitle(c);
   const description = categoryDescription(c, parent, subs);
+  const empty = !products.some((p) => p.category_id && ids.has(p.category_id));
   return {
     title,
     description,
     alternates: { canonical: `/c/${c.slug}` },
+    // An empty category is a thin page: keep it out of Google until it has products.
+    ...(empty && { robots: { index: false, follow: true } }),
     openGraph: { title, description, url: `/c/${c.slug}`, images: [img ? { url: img, alt: c.name } : DEFAULT_SHARE_IMAGE] },
   };
 }
