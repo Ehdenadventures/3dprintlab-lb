@@ -63,8 +63,8 @@ can't be deleted.
 **Other Wakilni charges** are lines on Wakilni's cashbox that aren't a delivery. They come off what Wakilni owes
 and are ticked and paid together with the orders. One-tap buttons add the contract's charges: annual service
 fee $12, returned order $2.50 (half the delivery fee), failed delivery $5. When Wakilni pays some dollars in LBP
-instead (the "Exchange Rounding Adjustment" line), add that dollar amount as a charge, e.g. "Paid in LBP" $4,
-so the wallet matches the USD cash you get.
+instead (the "Exchange Rounding Adjustment" line), add a line with "LBP" in its name and that dollar
+amount, e.g. "Paid in LBP" $4. It doesn't come off what Wakilni owes: the payment shows as "$50 cash + $4 in LBP".
 
 ## Email on every new order
 

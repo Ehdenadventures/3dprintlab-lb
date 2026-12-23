@@ -35,6 +35,19 @@ export const onTheWayOrders = (orders: Order[]) =>
 
 export const sum = (orders: Order[], f: (o: Order) => number) => Math.round(orders.reduce((a, o) => a + f(o), 0) * 100) / 100;
 
-/** Charges Wakilni takes off a cashbox that aren't a delivery (annual service fee, part paid in LBP…), not paid yet. */
+/** Cashbox lines that aren't a delivery (annual service fee, returns, part paid in LBP…), not paid yet. */
 export const openCharges = (charges: WakilniCharge[]) => charges.filter((c) => !c.paid_at);
-export const sumCharges = (charges: WakilniCharge[]) => Math.round(charges.reduce((a, c) => a + c.amount, 0) * 100) / 100;
+
+/**
+ * A line for dollars Wakilni paid in LBP instead (its "Exchange Rounding Adjustment"). That's money you got,
+ * so it doesn't come off what Wakilni owes: it only says how part of the payment came.
+ */
+export const isLbp = (c: WakilniCharge) => /\blbp\b/i.test(c.label);
+
+/** What the charges take off what Wakilni owes (LBP lines take nothing). */
+export const sumCharges = (charges: WakilniCharge[]) =>
+  Math.round(charges.filter((c) => !isLbp(c)).reduce((a, c) => a + c.amount, 0) * 100) / 100;
+
+/** Dollars paid in LBP among these lines. */
+export const sumLbp = (charges: WakilniCharge[]) =>
+  Math.round(charges.filter(isLbp).reduce((a, c) => a + Math.abs(c.amount), 0) * 100) / 100;
