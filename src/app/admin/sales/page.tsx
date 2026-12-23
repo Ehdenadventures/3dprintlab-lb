@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getOrderCosts, getOrders, getProductCosts } from "@/lib/data";
+import { getOrderCosts, getOrders, getOtherDeliveries, getProductCosts, type OtherDelivery } from "@/lib/data";
 import { money } from "@/lib/site";
 import type { Order } from "@/lib/types";
 import { byWakilni, feeOf, sum } from "@/lib/wallet";
@@ -9,20 +9,28 @@ import { orderCostAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
-type Channel = "wakilni" | "self" | "shop";
+type Channel = "wakilni" | "self" | "other" | "shop";
 
 const CHANNELS: { key: Channel; label: string; hint: string }[] = [
   { key: "wakilni", label: "Delivered by Wakilni", hint: "Wakilni keeps its fee from each one" },
   { key: "self", label: "Delivered by me", hint: "You delivered it and kept the delivery fee" },
+  { key: "other", label: "Another delivery company", hint: "What the company charged comes off what you keep" },
   { key: "shop", label: "Sold in the shop", hint: "Walk-ins and pick-ups, no delivery" },
 ];
 
+/** An order, with the other delivery company that took it (if any) attached when the page loads. */
+type WithOther = Order & { other?: OtherDelivery };
+const otherOf = (o: Order) => (o as WithOther).other;
+
 /** How a finished order reached the customer. A pick-up (no address, not Wakilni) counts as a shop sale. */
 const channelOf = (o: Order): Channel =>
-  o.source === "shop" ? "shop" : byWakilni(o) ? "wakilni" : o.address?.trim() ? "self" : "shop";
+  o.source === "shop" ? "shop" : byWakilni(o) ? "wakilni" : otherOf(o) ? "other" : o.address?.trim() ? "self" : "shop";
 
-/** What Wakilni kept on this order (nothing if it didn't deliver it). */
-const wakilniKept = (o: Order) => (channelOf(o) === "wakilni" ? feeOf(o) : 0);
+/** What the delivery company kept on this order: Wakilni's fee, the other company's charge, or nothing. */
+const wakilniKept = (o: Order) => {
+  const c = channelOf(o);
+  return c === "wakilni" ? feeOf(o) : c === "other" ? otherOf(o)!.cost : 0;
+};
 const youKeep = (o: Order) => Math.round((o.total - wakilniKept(o)) * 100) / 100;
 
 /** "2026-12-23" in Beirut time. */
@@ -81,7 +89,8 @@ function totals(orders: Order[], c: Costs) {
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ p?: string; added?: string }> }) {
   await requireAdmin();
   const { p, added } = await searchParams;
-  const [all, product, order] = await Promise.all([getOrders(), getProductCosts(), getOrderCosts()]);
+  const [orders, product, order, other] = await Promise.all([getOrders(), getProductCosts(), getOrderCosts(), getOtherDeliveries()]);
+  const all: WithOther[] = orders.map((o) => ({ ...o, other: other[o.id] }));
   const costs: Costs = { product, order };
   const today = day(new Date().toISOString());
   const list = periods(today);
@@ -142,7 +151,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           <div className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm text-ink-3">You keep</p>
             <p className="text-3xl font-bold">{money(t.keep)}</p>
-            <p className="text-xs text-ink-3">after {money(t.wakilni)} Wakilni delivery fees</p>
+            <p className="text-xs text-ink-3">after {money(t.wakilni)} paid to Wakilni and other delivery companies</p>
           </div>
           <div className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm text-ink-3">Profit</p>
@@ -163,7 +172,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 <th className="p-3 text-right">Products</th>
                 <th className="p-3 text-right">Delivery fees</th>
                 <th className="p-3 text-right">Customers paid</th>
-                <th className="p-3 text-right">Wakilni kept</th>
+                <th className="p-3 text-right">Courier kept</th>
                 <th className="p-3 text-right">You keep</th>
                 <th className="p-3 text-right">Costs</th>
                 <th className="p-3 text-right">Profit</th>
@@ -214,7 +223,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                   <span>
                     <b>#{o.number}</b> · {o.customer_name}
-                    <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{CHANNELS.find((c) => c.key === channelOf(o))!.label}</span>
+                    <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{channelOf(o) === "other" && otherOf(o)!.company ? `Delivered by ${otherOf(o)!.company}` : CHANNELS.find((c) => c.key === channelOf(o))!.label}</span>
                     <br />
                     <span className="text-ink-3">{day(o.created_at)} · {o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}</span>
                   </span>

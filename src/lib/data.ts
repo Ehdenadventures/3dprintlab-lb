@@ -310,7 +310,7 @@ export async function getOrder(id: string): Promise<Order | null> {
 
 export async function updateOrder(
   id: string,
-  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items" | "courier" | "wakilni_fee" | "wakilni_paid_at">>,
+  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items" | "courier" | "wakilni_fee" | "wakilni_paid_at" | "delivery_fee" | "total">>,
 ) {
   const s = db();
   if (!s) {
@@ -555,3 +555,33 @@ async function setCost(key: "product_costs" | "order_costs", id: string, cost: n
 }
 export const saveProductCost = (id: string, cost: number | null) => setCost("product_costs", id, cost);
 export const saveOrderCost = (id: string, cost: number | null) => setCost("order_costs", id, cost);
+
+/* ---------------- other delivery companies (admin only, kept in settings) ---------------- */
+
+/** An order delivered by a company other than Wakilni: its name and what it charged you. */
+export type OtherDelivery = { company: string; cost: number };
+
+const cleanOther = (raw: unknown) => {
+  const out: Record<string, OtherDelivery> = {};
+  if (raw && typeof raw === "object")
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 5000)) {
+      const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+      const cost = Number(o.cost);
+      out[k.slice(0, 64)] = {
+        company: typeof o.company === "string" ? o.company.trim().slice(0, 60) : "",
+        cost: Number.isFinite(cost) && cost >= 0 ? Math.round(cost * 100) / 100 : 0,
+      };
+    }
+  return out;
+};
+
+/** Orders delivered by another company (by order id). Not in the list = delivered by you, or by Wakilni. */
+export const getOtherDeliveries = async () => cleanOther(await getSetting("other_delivery"));
+
+export async function saveOtherDelivery(id: string, d: OtherDelivery | null) {
+  const all = cleanOther(await getSetting("other_delivery"));
+  if (d) all[id] = d;
+  else if (all[id]) delete all[id];
+  else return;
+  await saveSetting("other_delivery", cleanOther(all));
+}
