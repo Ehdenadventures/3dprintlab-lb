@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin, login, logout } from "@/lib/auth";
 import {
   deleteCategory, deletePost, movePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
-  takeStock, updateOrder, getWakilniCharges, saveProductCost, saveOrderCost, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
+  takeStock, updateOrder, getWakilniCharges, saveProductCost, saveOrderCost, saveOtherDelivery, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
 import { cleanMaterials, cleanVariants, unitPrice } from "@/lib/stock";
@@ -215,7 +215,30 @@ export async function setOrderStatusAction(fd: FormData) {
     }
   }
   await updateOrder(o.id, ["wakilni", "self"].includes(courier) ? { status, courier } : { status });
+  if (courier === "self" && fd.get("other")) await saveOtherDelivery(o.id, { company: "", cost: 0 });
   refreshShop();
+}
+
+/**
+ * Who delivered an order that didn't go with Wakilni (you, or another company), what the customer paid for
+ * delivery, and what the other company charged you.
+ */
+export async function deliveryDetailsAction(fd: FormData) {
+  await requireAdmin();
+  const o = await getOrder(String(fd.get("id")));
+  if (!o) return;
+  const money = (k: string) => {
+    const n = Number(String(fd.get(k) ?? "").trim() || 0);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+  };
+  const fee = money("fee");
+  const patch: Parameters<typeof updateOrder>[1] = {};
+  if (o.courier !== "self") patch.courier = "self";
+  if (fee !== o.delivery_fee) Object.assign(patch, { delivery_fee: fee, total: Math.round((o.subtotal + fee) * 100) / 100 });
+  if (Object.keys(patch).length) await updateOrder(o.id, patch);
+  await saveOtherDelivery(o.id, fd.get("by") === "other" ? { company: String(fd.get("company") ?? "").trim().slice(0, 60), cost: money("charged") } : null);
+  revalidatePath("/admin");
+  revalidatePath("/admin/sales");
 }
 
 /** Ticks one line of an order as printed (or not), and moves the order along with it. */

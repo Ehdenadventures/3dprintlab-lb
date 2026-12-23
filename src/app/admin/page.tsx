@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
-import { getOrders, getWakilniCharges } from "@/lib/data";
+import { getOrders, getOtherDeliveries, getWakilniCharges } from "@/lib/data";
 import { money } from "@/lib/site";
 import { ORDER_STATUSES, SOURCE_LABEL, STATUS_LABEL, type Order, type OrderStatus } from "@/lib/types";
 import { wakilniConfigured, wakilniMissing } from "@/lib/wakilni";
 import { byWakilni, netOf, openCharges, owedOrders, sum, sumCharges } from "@/lib/wallet";
 import AdminNav from "./AdminNav";
 import DeleteOrderButton from "./DeleteOrderButton";
-import { deleteOrderAction, sendToWakilniAction, setOrderStatusAction, toggleItemPrintedAction } from "./actions";
+import { deleteOrderAction, deliveryDetailsAction, sendToWakilniAction, setOrderStatusAction, toggleItemPrintedAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +21,14 @@ const TABS: { key: string; label: string; statuses: readonly OrderStatus[] }[] =
 ];
 
 /** One-tap buttons that move an order to its next stage. */
-const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; courier?: "wakilni" | "self" }[]>> = {
+const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; courier?: "wakilni" | "self"; other?: boolean }[]>> = {
   new: [{ to: "printing", label: "Start printing" }, { to: "in_stock", label: "Have it in stock" }],
   in_stock: [{ to: "packed", label: "Packed" }],
   printing: [{ to: "printed", label: "Printed" }],
   printed: [{ to: "packed", label: "Packed" }],
   packed: [{ to: "awaiting_pickup", label: "Waiting for pick-up" }],
   awaiting_pickup: [{ to: "picked_up", label: "Picked up" }],
-  picked_up: [{ to: "delivered", label: "Delivered by Wakilni", courier: "wakilni" }, { to: "delivered", label: "Delivered by me", courier: "self" }],
+  picked_up: [{ to: "delivered", label: "Delivered by Wakilni", courier: "wakilni" }, { to: "delivered", label: "Delivered by me", courier: "self" }, { to: "delivered", label: "Another company delivered it", courier: "self", other: true }],
 };
 
 const SOURCE_STYLE: Record<string, string> = {
@@ -73,7 +73,7 @@ function printList(orders: Order[]) {
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; added?: string }> }) {
   await requireAdmin();
   const { tab: tabKey, added } = await searchParams;
-  const orders = await getOrders();
+  const [orders, others] = await Promise.all([getOrders(), getOtherDeliveries()]);
   const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
   const shown = orders.filter((o) => (tab.statuses as readonly string[]).includes(o.status));
   const open = orders.filter((o) => OPEN.includes(o.status));
@@ -162,6 +162,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                             <input type="hidden" name="id" value={o.id} />
                             <input type="hidden" name="status" value={n.to} />
                             {n.courier && <input type="hidden" name="courier" value={n.courier} />}
+                            {n.other && <input type="hidden" name="other" value="1" />}
                             <button className={`btn py-1.5 text-sm ${k === 0 ? "btn-primary" : ""}`}>{n.label} →</button>
                           </form>
                         ))}
@@ -204,7 +205,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                   )}
                   {o.status === "delivered" && (
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-ink-2">{o.source === "shop" ? <b>Sold in the shop</b> : <>Delivered by <b>{byWakilni(o) ? "Wakilni" : "me"}</b></>}</span>
+                      <span className="text-ink-2">{o.source === "shop" ? <b>Sold in the shop</b> : <>Delivered by <b>{byWakilni(o) ? "Wakilni" : others[o.id] ? others[o.id].company || "another company" : "me"}</b></>}</span>
                       {byWakilni(o) && (
                         <Link href="/admin/wakilni" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${o.wakilni_paid_at ? "bg-[#25d366]/15 text-[#128c4a]" : "bg-[#f59e0b]/20 text-[#a86400]"}`}>
                           {o.wakilni_paid_at ? "Wakilni paid" : `Wakilni owes ${money(netOf(o))}`}
@@ -217,6 +218,27 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                         <button className="text-xs text-ink-3 underline">{byWakilni(o) ? "I delivered it" : "Wakilni delivered it"}</button>
                       </form>}
                     </span>
+                  )}
+                  {o.status === "delivered" && o.source !== "shop" && !byWakilni(o) && (
+                    <form action={deliveryDetailsAction} className="flex w-full flex-wrap items-end gap-2 rounded-xl bg-surface-2 p-2 text-xs">
+                      <input type="hidden" name="id" value={o.id} />
+                      <label className="flex flex-col gap-0.5 font-semibold text-ink-3">Delivered by
+                        <select name="by" defaultValue={others[o.id] ? "other" : "me"} className="input py-1 text-sm">
+                          <option value="me">Me</option>
+                          <option value="other">Another company</option>
+                        </select>
+                      </label>
+                      <label className="flex flex-col gap-0.5 font-semibold text-ink-3">Company (if another)
+                        <input name="company" defaultValue={others[o.id]?.company ?? ""} placeholder="e.g. Toters" className="input py-1 text-sm" style={{ width: "9rem" }} />
+                      </label>
+                      <label className="flex flex-col gap-0.5 font-semibold text-ink-3">Customer paid delivery $
+                        <input name="fee" type="number" min="0" step="0.01" inputMode="decimal" defaultValue={o.delivery_fee} className="input py-1 text-right text-sm" style={{ width: "6rem" }} />
+                      </label>
+                      <label className="flex flex-col gap-0.5 font-semibold text-ink-3">Company charged me $
+                        <input name="charged" type="number" min="0" step="0.01" inputMode="decimal" defaultValue={others[o.id]?.cost ?? ""} placeholder="0" className="input py-1 text-right text-sm" style={{ width: "6rem" }} />
+                      </label>
+                      <button className="btn px-2 py-1 text-xs">Save</button>
+                    </form>
                   )}
                   {(o.status === "cancelled" || (o.status === "delivered" && !(byWakilni(o) && !o.wakilni_paid_at))) && (
                     <form action={deleteOrderAction} className="ml-auto"><input type="hidden" name="id" value={o.id} /><DeleteOrderButton number={o.number} /></form>
