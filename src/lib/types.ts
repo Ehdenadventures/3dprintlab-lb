@@ -96,10 +96,10 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 /** Where an order came from. */
-export const ORDER_SOURCES = ["website", "whatsapp", "instagram", "facebook", "phone", "other"] as const;
+export const ORDER_SOURCES = ["website", "shop", "whatsapp", "instagram", "facebook", "phone", "other"] as const;
 export type OrderSource = (typeof ORDER_SOURCES)[number];
 export const SOURCE_LABEL: Record<OrderSource, string> = {
-  website: "Website", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", phone: "Phone / in person", other: "Other",
+  website: "Website", shop: "Sold in the shop", whatsapp: "WhatsApp", instagram: "Instagram", facebook: "Facebook", phone: "Phone / in person", other: "Other",
 };
 
 export type Order = {

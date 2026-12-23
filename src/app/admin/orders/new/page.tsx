@@ -6,8 +6,9 @@ import OrderForm from "./OrderForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewOrder() {
+export default async function NewOrder({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
   await requireAdmin();
+  const { source } = await searchParams;
   const products = (await getProducts({ includeHidden: true }))
     .map((p) => ({
       id: p.id, name: p.name, price: p.price,
@@ -19,7 +20,7 @@ export default async function NewOrder() {
     <>
       <AdminNav active="orders" />
       <main className="mx-auto max-w-3xl px-4 py-6">
-        <OrderForm products={products} deliveryFee={site.deliveryFee} />
+        <OrderForm products={products} deliveryFee={site.deliveryFee} initialSource={source === "shop" ? "shop" : undefined} />
       </main>
     </>
   );
