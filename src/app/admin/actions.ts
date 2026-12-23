@@ -4,11 +4,11 @@ import { redirect } from "next/navigation";
 import { requireAdmin, login, logout } from "@/lib/auth";
 import {
   deleteCategory, deletePost, movePost, deleteProduct, savePost, type PostInput, getOrder, deleteOrder, getProducts, OutOfStockError, returnStock, saveCategory, saveProduct, saveProductSeo, getProductBySlug,
-  takeStock, updateOrder, getWakilniCharges, saveProductCost, saveOrderCost, saveOtherDelivery, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
+  takeStock, updateOrder, getWakilniCharges, saveProductCost, saveSizeCosts, saveOrderCost, saveOtherDelivery, saveWakilniCharges, saveBanner, saveHome, createOrder, getProductById,
 } from "@/lib/data";
 import { db, MEDIA_BUCKET } from "@/lib/supabase";
-import { cleanMaterials, cleanVariants, unitPrice } from "@/lib/stock";
-import { ORDER_SOURCES, ORDER_STATUSES, type Courier, type BannerSettings, type Media, type Material, type OrderItem, type OrderSource, type OrderStatus, type Variant } from "@/lib/types";
+import { cleanMaterials, cleanSizes, cleanVariants, unitPrice } from "@/lib/stock";
+import { ORDER_SOURCES, ORDER_STATUSES, type Courier, type BannerSettings, type Media, type Material, type Size, type OrderItem, type OrderSource, type OrderStatus, type Variant } from "@/lib/types";
 import { sendToWakilni } from "@/lib/wakilni";
 import { byWakilni } from "@/lib/wallet";
 import type { HomeSettings } from "@/lib/home";
@@ -49,6 +49,10 @@ export type ProductInput = {
   stock: number | null;
   variants: Variant[];
   materials: Material[];
+  /** Sizes, each with its own price. */
+  sizes?: Size[];
+  /** What one piece of each size costs you (size name -> cost, null = not known). Admin only. */
+  sizeCosts?: Record<string, number | null>;
   media: Media[];
   /** Google title and description; empty = written automatically. */
   seo?: SeoText;
@@ -61,7 +65,12 @@ export async function saveProductAction(p: ProductInput): Promise<{ error?: stri
   const name = p.name.trim();
   const slug = slugify(p.slug || name);
   if (!name || !slug) return { error: "Name is required." };
-  if (!(p.price >= 0)) return { error: "Price must be 0 or more." };
+  const sizes = cleanSizes(p.sizes);
+  if ((p.sizes ?? []).some((s) => String(s?.name ?? "").trim()) && sizes.length < (p.sizes ?? []).filter((s) => String(s?.name ?? "").trim()).length)
+    return { error: "Each size needs its own name and a price of 0 or more." };
+  // With sizes, the product price is the cheapest size (used for "From $..." and Google).
+  const price = sizes.length ? Math.min(...sizes.map((s) => s.price)) : p.price;
+  if (!(price >= 0)) return { error: "Price must be 0 or more." };
   const stock = p.stock === null ? null : Math.floor(Number(p.stock));
   if (stock !== null && !(stock >= 0)) return { error: "Stock must be 0 or more, or empty for no limit." };
   const clash = (await getProducts({ includeHidden: true })).find((x) => x.slug === slug && x.id !== p.id);
@@ -71,13 +80,18 @@ export async function saveProductAction(p: ProductInput): Promise<{ error?: stri
   const media = [...list.filter((m) => m.type !== "model").slice(0, 20), ...list.filter((m) => m.type === "model").slice(0, 1)];
   try {
     await saveProduct({
-      id: p.id, name, slug, description: p.description.trim(), price: Math.round(p.price * 100) / 100,
+      id: p.id, name, slug, description: p.description.trim(), price: Math.round(price * 100) / 100,
       category_id: p.category_id || null, active: !!p.active, personalizable: !!p.personalizable,
-      sort: Math.floor(p.sort) || 0, stock, variants: cleanVariants(p.variants), materials: cleanMaterials(p.materials), media,
+      sort: Math.floor(p.sort) || 0, stock, variants: cleanVariants(p.variants), materials: cleanMaterials(p.materials), sizes, media,
     });
     const id = p.id ?? (await getProductBySlug(slug, { includeHidden: true }))?.id;
     if (id && p.seo) await saveProductSeo(id, { title: String(p.seo.title ?? ""), description: String(p.seo.description ?? "") });
     if (id && p.cost !== undefined) await saveProductCost(id, p.cost === null ? null : Number(p.cost));
+    if (id && p.sizeCosts)
+      await saveSizeCosts(id, Object.fromEntries(sizes.map((s) => {
+        const c = p.sizeCosts![s.name];
+        return [s.name, c === null || c === undefined ? null : Number(c)];
+      })));
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -276,7 +290,7 @@ export type ManualOrderInput = {
   notes: string;
   delivery_fee: number;
   /** product_id empty = a custom line typed by hand. */
-  items: { product_id: string; name: string; qty: number; price: number; colour: string; material: string; personalization: string }[];
+  items: { product_id: string; name: string; qty: number; price: number; colour: string; material: string; size?: string; personalization: string }[];
 };
 
 /** An order taken on WhatsApp, Instagram, Facebook or in person, typed in by hand. */
@@ -292,15 +306,16 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
     const qty = Math.max(1, Math.min(999, Math.floor(Number(it.qty) || 1)));
     const colour = t(it.colour, 40);
     const material = t(it.material, 40);
+    const size = t(it.size, 40);
     const personalization = t(it.personalization, 60);
     const p = it.product_id ? await getProductById(String(it.product_id)) : null;
     const label = p?.name ?? t(it.name, 120);
     if (!label) continue;
     const typed = Number(it.price);
-    const price = Math.max(0, Math.round((Number.isFinite(typed) && String(it.price) !== "" ? typed : p ? unitPrice(p, colour, material) : 0) * 100) / 100);
+    const price = Math.max(0, Math.round((Number.isFinite(typed) && String(it.price) !== "" ? typed : p ? unitPrice(p, colour, material, size) : 0) * 100) / 100);
     items.push({
       product_id: p?.id ?? "", slug: p?.slug ?? "", name: label, price, qty, personalization,
-      ...(colour ? { colour } : {}), ...(material ? { material } : {}),
+      ...(colour ? { colour } : {}), ...(material ? { material } : {}), ...(size ? { size } : {}),
     });
   }
   if (!items.length) return { error: "Add at least one item." };

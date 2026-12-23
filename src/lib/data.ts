@@ -1,7 +1,7 @@
 import "server-only";
 import seed from "./seed.json";
 import { db } from "./supabase";
-import { cleanMaterials, cleanVariants } from "./stock";
+import { cleanMaterials, cleanSizes, cleanVariants } from "./stock";
 import { MAX_BANNER_PRODUCTS } from "./banner";
 import { cleanHome, type HomeSettings } from "./home";
 import { cleanSeo, type SeoText } from "./seo";
@@ -39,6 +39,7 @@ function demo(): Demo {
       stock: null,
       variants: [],
       materials: [],
+      sizes: [],
       media: [],
     }));
     g.__demo = { categories, products, orders: [], posts: [], settings: {} };
@@ -48,10 +49,11 @@ function demo(): Demo {
 
 export const isDemo = () => db() === null;
 
-const num = <T extends { price?: unknown; stock?: unknown; variants?: unknown; materials?: unknown }>(r: T) => ({
+const num = <T extends { price?: unknown; stock?: unknown; variants?: unknown; materials?: unknown; sizes?: unknown }>(r: T) => ({
   ...r,
   variants: cleanVariants(r.variants),
   materials: cleanMaterials(r.materials),
+  sizes: cleanSizes(r.sizes),
   price: Number(r.price),
   stock: r.stock == null ? null : Number(r.stock),
 });
@@ -143,14 +145,23 @@ export async function saveProduct(p: Omit<Product, "id"> & { id?: string }) {
   }
   const { id, ...rest } = p;
   const write = (row: Partial<typeof rest>) => (id ? s.from("products").update(row).eq("id", id) : s.from("products").insert(row));
-  let { error } = await write(rest);
-  // Before supabase/migrations/006_filament_types.sql is run there is no materials column.
-  if (error && /materials/.test(error.message) && /(does not exist|schema cache|column)/i.test(error.message)) {
-    if (rest.materials?.length)
-      throw new Error("The database needs a small update before you can add filament types: in Supabase open SQL Editor, paste supabase/migrations/006_filament_types.sql and press Run. Then save again.");
-    const { materials: _skip, ...old } = rest;
+  let row: Partial<typeof rest> = rest;
+  let { error } = await write(row);
+  // Columns added by later SQL files: until that file is run, save without the column
+  // (or say which file to run, if the product uses it).
+  const later = [
+    { col: "materials", file: "006_filament_types.sql", what: "filament types" },
+    { col: "sizes", file: "009_sizes.sql", what: "sizes" },
+  ] as const;
+  for (let tries = 0; error && tries < later.length; tries++) {
+    const hit = later.find((l) => new RegExp(`\\b${l.col}\\b`).test(error!.message) && /(does not exist|schema cache|column)/i.test(error!.message));
+    if (!hit || !(hit.col in row)) break;
+    if ((row[hit.col] as unknown[] | undefined)?.length)
+      throw new Error(`The database needs a small update before you can add ${hit.what}: in Supabase open SQL Editor, paste supabase/migrations/${hit.file} and press Run. Then save again.`);
+    const { [hit.col]: _skip, ...old } = row;
     void _skip;
-    ({ error } = await write(old));
+    row = old;
+    ({ error } = await write(row));
   }
   fail(error);
 }
@@ -537,12 +548,15 @@ const cleanCosts = (raw: unknown) => {
   if (raw && typeof raw === "object")
     for (const [k, v] of Object.entries(raw as Record<string, unknown>).slice(0, 5000)) {
       const n = Number(v);
-      if (Number.isFinite(n) && n >= 0) out[k.slice(0, 64)] = Math.round(n * 100) / 100;
+      if (Number.isFinite(n) && n >= 0) out[k.slice(0, 120)] = Math.round(n * 100) / 100;
     }
   return out;
 };
 
-/** What one piece of each product costs you to make (by product id). */
+/** Key of one size's cost in the product costs: product id + "::" + size name. */
+export const sizeCostKey = (productId: string, size: string) => `${productId}::${size}`;
+
+/** What one piece of each product costs you to make (by product id, and by sizeCostKey for each size). */
 export const getProductCosts = async () => cleanCosts(await getSetting("product_costs"));
 /** What a whole sale cost you, typed on the Sales page (by order id). Wins over the product costs. */
 export const getOrderCosts = async () => cleanCosts(await getSetting("order_costs"));
@@ -554,6 +568,16 @@ async function setCost(key: "product_costs" | "order_costs", id: string, cost: n
   await saveSetting(key, all);
 }
 export const saveProductCost = (id: string, cost: number | null) => setCost("product_costs", id, cost);
+
+/** Replaces the cost of each size of a product (size name -> cost, null = not known). Sizes not listed lose their cost. */
+export async function saveSizeCosts(id: string, costs: Record<string, number | null>) {
+  const all = cleanCosts(await getSetting("product_costs"));
+  const before = JSON.stringify(all);
+  for (const k of Object.keys(all)) if (k.startsWith(`${id}::`)) delete all[k];
+  for (const [size, cost] of Object.entries(costs))
+    if (cost !== null && Number.isFinite(cost) && cost >= 0) all[sizeCostKey(id, size)] = Math.round(cost * 100) / 100;
+  if (JSON.stringify(all) !== before) await saveSetting("product_costs", all);
+}
 export const saveOrderCost = (id: string, cost: number | null) => setCost("order_costs", id, cost);
 
 /* ---------------- other delivery companies (admin only, kept in settings) ---------------- */

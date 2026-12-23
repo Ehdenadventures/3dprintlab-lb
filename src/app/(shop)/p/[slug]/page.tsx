@@ -60,12 +60,12 @@ export default async function ProductPage({ params }: Props) {
         {parent && <> / <Link href={`/c/${parent.slug}`} className="hover:text-ink">{parent.name}</Link></>}
         {cat && <> / <Link href={`/c/${(parent ?? cat).slug}#${cat.slug}`} className="hover:text-ink">{cat.name}</Link></>}
       </nav>
-      <ColourProvider initial={p.variants.find((v) => v.stock !== 0)?.name ?? ""} initialMaterial={p.materials[0]?.name ?? ""}>
+      <ColourProvider initial={p.variants.find((v) => v.stock !== 0)?.name ?? ""} initialMaterial={p.materials[0]?.name ?? ""} initialSize={p.sizes[0]?.name ?? ""}>
       <div className="mt-4 grid gap-8 md:grid-cols-2">
         <ProductMedia media={p.media} name={p.name} colourImages={Object.fromEntries(p.variants.filter((v) => v.image).map((v) => [v.name, v.image!]))} colourHex={Object.fromEntries(p.variants.map((v) => [v.name, v.hex]))} />
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">{p.name}</h1>
-          <LivePrice p={{ price: p.price, variants: p.variants, materials: p.materials }} />
+          <LivePrice p={{ price: p.price, variants: p.variants, materials: p.materials, sizes: p.sizes }} />
           <p className="mt-4 whitespace-pre-line text-ink-2">{p.description}</p>
           {!p.variants.length && p.stock !== null && p.stock > 0 && p.stock <= 5 && (
             <p className="mt-3 text-sm font-semibold text-[#c44a16] dark:text-pink">Only {p.stock} left</p>
@@ -73,7 +73,7 @@ export default async function ProductPage({ params }: Props) {
           {isSoldOut(p) ? (
             <p className="mt-6 rounded-xl bg-surface-2 px-4 py-3 font-semibold">Sold out for now. Message us on WhatsApp and we can print one for you.</p>
           ) : (
-            <AddToCart productId={p.id} slug={p.slug} name={p.name} price={p.price} image={cover(p)} personalizable={p.personalizable} stock={p.stock} colours={p.variants} materials={p.materials} />
+            <AddToCart productId={p.id} slug={p.slug} name={p.name} price={p.price} image={cover(p)} personalizable={p.personalizable} stock={p.stock} colours={p.variants} materials={p.materials} sizes={p.sizes} />
           )}
           <FreeDeliveryNote className="mt-6" />
           <ul className="mt-6 space-y-1 text-sm text-ink-2">
@@ -120,7 +120,7 @@ export default async function ProductPage({ params }: Props) {
                   {isSoldOut(x) ? (
                     <p className="mt-4 rounded-xl bg-surface-2 px-4 py-3 text-sm font-semibold">Sold out for now. Ask us on WhatsApp.</p>
                   ) : (
-                    <AddToCart productId={x.id} slug={x.slug} name={x.name} price={x.price} image={cover(x)} personalizable={x.personalizable} stock={x.stock} colours={x.variants} materials={x.materials} />
+                    <AddToCart productId={x.id} slug={x.slug} name={x.name} price={x.price} image={cover(x)} personalizable={x.personalizable} stock={x.stock} colours={x.variants} materials={x.materials} sizes={x.sizes} />
                   )}
                 </div>
               );

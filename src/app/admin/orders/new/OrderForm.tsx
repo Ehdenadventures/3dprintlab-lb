@@ -6,11 +6,11 @@ import { addOrderAction, type ManualOrderInput } from "../../actions";
 import { ORDER_SOURCES, SOURCE_LABEL } from "@/lib/types";
 
 type Opt = { name: string; extra: number };
-type P = { id: string; name: string; price: number; colours: Opt[]; materials: Opt[] };
+type P = { id: string; name: string; price: number; colours: Opt[]; materials: Opt[]; sizes: { name: string; price: number }[] };
 type Line = ManualOrderInput["items"][number] & { key: number };
 
 let nextKey = 1;
-const blank = (): Line => ({ key: nextKey++, product_id: "", name: "", qty: 1, price: NaN, colour: "", material: "", personalization: "" });
+const blank = (): Line => ({ key: nextKey++, product_id: "", name: "", qty: 1, price: NaN, colour: "", material: "", size: "", personalization: "" });
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export default function OrderForm({ products, deliveryFee, initialSource = "whatsapp" }: { products: P[]; deliveryFee: number; initialSource?: string }) {
@@ -32,7 +32,8 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
   const autoPrice = (l: Line) => {
     const p = product(l.product_id);
     if (!p) return 0;
-    return round(p.price + (p.colours.find((c) => c.name === l.colour)?.extra ?? 0) + (p.materials.find((m) => m.name === l.material)?.extra ?? 0));
+    const base = p.sizes.find((s) => s.name === l.size)?.price ?? p.price;
+    return round(base + (p.colours.find((c) => c.name === l.colour)?.extra ?? 0) + (p.materials.find((m) => m.name === l.material)?.extra ?? 0));
   };
   const priceOf = (l: Line) => (Number.isNaN(l.price) ? autoPrice(l) : l.price);
   const set = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -46,7 +47,7 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
       .filter((l) => l.product_id || l.name.trim())
       .map((l) => ({
         product_id: l.product_id, name: l.name, qty: l.qty, price: priceOf(l),
-        colour: l.colour, material: l.material, personalization: l.personalization,
+        colour: l.colour, material: l.material, size: l.size, personalization: l.personalization,
       }));
     start(async () => {
       const r = await addOrderAction({ source, name, phone, city, address, notes, delivery_fee: inShop ? 0 : Number(fee) || 0, items });
@@ -108,7 +109,7 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
                 <select
                   className="input col-span-2 w-full self-end sm:col-span-1"
                   value={l.product_id}
-                  onChange={(e) => set(l.key, { product_id: e.target.value, colour: "", material: "", price: NaN })}
+                  onChange={(e) => set(l.key, { product_id: e.target.value, colour: "", material: "", size: product(e.target.value)?.sizes[0]?.name ?? "", price: NaN })}
                   aria-label="Product"
                 >
                   <option value="">Custom item (type it below)</option>
@@ -129,6 +130,11 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
                 </label>
               </div>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {p && p.sizes.length > 0 && (
+                  <select className="input w-full sm:col-span-3" value={l.size} onChange={(e) => set(l.key, { size: e.target.value, price: NaN })} aria-label="Size">
+                    {p.sizes.map((s) => <option key={s.name} value={s.name}>{s.name} · ${s.price}</option>)}
+                  </select>
+                )}
                 {!p && <input className="input w-full sm:col-span-3" value={l.name} onChange={(e) => set(l.key, { name: e.target.value })} placeholder="What to print, e.g. Keychain with logo" />}
                 {p && p.colours.length > 0 ? (
                   <select className="input w-full" value={l.colour} onChange={(e) => set(l.key, { colour: e.target.value, price: NaN })}>

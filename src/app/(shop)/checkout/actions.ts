@@ -14,7 +14,7 @@ export type CheckoutInput = {
   city: string;
   address: string;
   notes: string;
-  items: { productId: string; qty: number; personalization: string; colour?: string; material?: string }[];
+  items: { productId: string; qty: number; personalization: string; colour?: string; material?: string; size?: string }[];
 };
 
 export type CheckoutResult = { ok: true; orderId: string } | { ok: false; error: string };
@@ -50,13 +50,18 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
       material = p.materials.find((m) => m.name === clean(it.material, 40))?.name;
       if (!material) return { ok: false, error: `Please choose a filament type for "${p.name}". Remove it from your cart and add it again.` };
     }
+    let size: string | undefined;
+    if (p.sizes.length) {
+      size = p.sizes.find((s) => s.name === clean(it.size, 40))?.name;
+      if (!size) return { ok: false, error: `Please choose a size for "${p.name}". Remove it from your cart and add it again.` };
+    }
     const label = colour ? `${p.name} (${colour})` : p.name;
     const left = stockFor(p, colour);
     if (left === 0) return { ok: false, error: `Sorry, "${label}" is sold out. Please remove it from your cart.` };
     if (left !== null) tracksStock = true;
     items.push({
-      product_id: p.id, slug: p.slug, name: p.name, price: unitPrice(p, colour, material), qty, personalization,
-      ...(colour ? { colour } : {}), ...(material ? { material } : {}),
+      product_id: p.id, slug: p.slug, name: p.name, price: unitPrice(p, colour, material, size), qty, personalization,
+      ...(colour ? { colour } : {}), ...(material ? { material } : {}), ...(size ? { size } : {}),
     });
   }
   const subtotal = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;

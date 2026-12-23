@@ -14,7 +14,7 @@ const esc = (s: unknown) =>
 export const orderEmailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.ORDER_EMAIL_TO);
 
 function itemLine(i: Order["items"][number]) {
-  const extras = [i.colour && `Colour: ${i.colour}`, i.material && `Filament: ${i.material}`, i.personalization && `Name: ${i.personalization}`]
+  const extras = [i.size && `Size: ${i.size}`, i.colour && `Colour: ${i.colour}`, i.material && `Filament: ${i.material}`, i.personalization && `Name: ${i.personalization}`]
     .filter(Boolean)
     .join(" · ");
   return { title: `${i.qty} × ${i.name}`, extras, price: money(i.price * i.qty) };

@@ -15,6 +15,9 @@ export type Variant = {
 /** A filament type the customer can pick (PLA, PETG, Silk PLA...). extra is added to the product price. */
 export type Material = { name: string; extra: number };
 
+/** A size the customer can pick (Small, 10 cm...), each with its own full price. */
+export type Size = { name: string; price: number };
+
 /** A picture behind one banner slide. opacity 0-100; x and y 0-100 = which part of the picture stays in view. */
 export type SlideBackground = { image: string; opacity: number; x: number; y: number };
 
@@ -59,6 +62,8 @@ export type Product = {
   variants: Variant[];
   /** Filament types, each with its own extra price. Empty = no filament choice. */
   materials: Material[];
+  /** Sizes, each with its own price (replaces the product price). Empty = one size. */
+  sizes: Size[];
   media: Media[];
 };
 
@@ -72,6 +77,8 @@ export type OrderItem = {
   colour?: string;
   /** Filament type picked by the customer. */
   material?: string;
+  /** Size picked by the customer. */
+  size?: string;
   /** Ticked in admin once this line is printed. */
   printed?: boolean;
 };
