@@ -3,14 +3,17 @@ import { requireAdmin } from "@/lib/auth";
 import { getOrders, getWakilniCharges } from "@/lib/data";
 import { money } from "@/lib/site";
 import type { Order, WakilniCharge } from "@/lib/types";
-import { byWakilni, defaultFeeFor, defaultWakilniFee, feeOf, netOf, onTheWayOrders, openCharges, owedOrders, sum, sumCharges } from "@/lib/wallet";
+import { byWakilni, defaultFeeFor, defaultWakilniFee, feeOf, netOf, onTheWayOrders, isLbp, openCharges, owedOrders, sum, sumCharges, sumLbp } from "@/lib/wallet";
 import AdminNav from "../AdminNav";
 import { addWakilniChargeAction, deleteWakilniChargeAction, wakilniChargeUnpaidAction, wakilniFeeAction, wakilniPaidAction, wakilniUnpaidAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
 /** A charge as it reads on the cashbox: "−$12" for a fee, "+$4" for money added. */
-const chargeMoney = (amount: number) => `${amount > 0 ? "−" : "+"}${money(Math.abs(amount))}`;
+const chargeMoney = (c: WakilniCharge) => (isLbp(c) ? `${money(Math.abs(c.amount))} in LBP` : `${c.amount > 0 ? "−" : "+"}${money(Math.abs(c.amount))}`);
+
+/** "$54" or, when part came in LBP, "$50 cash + $4 in LBP". */
+const splitLbp = (total: number, lbp: number) => (lbp > 0 ? `${money(Math.round((total - lbp) * 100) / 100)} cash + ${money(lbp)} in LBP` : "");
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Beirut" });
 const nice = (d: string) => new Date(`${d}T12:00:00+02:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Beirut" });
@@ -68,7 +71,7 @@ export default async function WakilniWalletPage() {
           <div className="rounded-2xl border-2 border-accent bg-accent-soft p-4">
             <p className="text-sm font-semibold text-accent">Wakilni owes you</p>
             <p className="text-3xl font-extrabold">{money(owedTotal)}</p>
-            <p className="text-xs text-ink-2">{owed.length} delivered order{owed.length === 1 ? "" : "s"} · {money(sum(owed, (o) => o.total))} collected − {money(sum(owed, feeOf))} delivery fees{open.length > 0 && <> − {money(sumCharges(open))} other charges</>}</p>
+            <p className="text-xs text-ink-2">{owed.length} delivered order{owed.length === 1 ? "" : "s"} · {money(sum(owed, (o) => o.total))} collected − {money(sum(owed, feeOf))} delivery fees{sumCharges(open) !== 0 && <> − {money(sumCharges(open))} other charges</>}{sumLbp(open) > 0 && <> · {splitLbp(owedTotal, sumLbp(open))}</>}</p>
           </div>
           <div className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm font-semibold text-ink-2">On the way</p>
@@ -78,6 +81,7 @@ export default async function WakilniWalletPage() {
           <div className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm font-semibold text-ink-2">Paid to you so far</p>
             <p className="text-2xl font-bold">{money(paidTotal)}</p>
+            {sumLbp(paidCharges) > 0 && <p className="text-xs text-ink-2">{splitLbp(paidTotal, sumLbp(paidCharges))}</p>}
             <p className="text-xs text-ink-3">{paid.length} order{paid.length === 1 ? "" : "s"} in {payouts.size} payment{payouts.size === 1 ? "" : "s"}</p>
           </div>
         </section>
@@ -112,7 +116,7 @@ export default async function WakilniWalletPage() {
                           {c.label} <span className="text-xs text-ink-3">· {nice(c.date)}</span>
                           <form action={deleteWakilniChargeAction} className="inline"><input type="hidden" name="id" value={c.id} /><button className="ml-2 text-xs text-ink-3 underline hover:text-bad">Remove</button></form>
                         </td>
-                        <td className="text-right font-bold">{chargeMoney(c.amount)}</td>
+                        <td className="text-right font-bold">{chargeMoney(c)}</td>
                       </tr>
                     ))}
                     <tr className="border-t-2 border-line font-bold">
@@ -133,7 +137,7 @@ export default async function WakilniWalletPage() {
 
         <section className="mt-6 rounded-2xl border border-line bg-surface p-4">
           <h2 className="font-bold">Other Wakilni charges</h2>
-          <p className="mt-1 text-sm text-ink-3">Lines on Wakilni&apos;s cashbox that aren&apos;t a delivery, like the annual service fee, or dollars paid to you in LBP instead. They come off what Wakilni owes you. Use a minus amount for money added.</p>
+          <p className="mt-1 text-sm text-ink-3">Lines on Wakilni&apos;s cashbox that aren&apos;t a delivery, like the annual service fee. They come off what Wakilni owes you. Use a minus amount for money added. A line with &quot;LBP&quot; in its name (dollars Wakilni paid you in LBP instead) doesn&apos;t come off: it counts as part of the payment.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {[
               { label: "Annual service fee", amount: 12 },
@@ -186,13 +190,13 @@ export default async function WakilniWalletPage() {
             <div className="mt-2 space-y-4">
               {[...payouts.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([d, p]) => (
                 <div key={d}>
-                  <p className="flex justify-between border-b border-line pb-1 font-semibold"><span>{nice(d)}</span><span>{money(payoutNet(p))}</span></p>
+                  <p className="flex justify-between border-b border-line pb-1 font-semibold"><span>{nice(d)}</span><span>{money(payoutNet(p))}{sumLbp(p.charges) > 0 && <span className="ml-2 text-sm font-normal text-ink-3">({splitLbp(payoutNet(p), sumLbp(p.charges))})</span>}</span></p>
                   <ul className="mt-1 space-y-1 text-sm">
                     {p.charges.map((c) => (
                       <li key={c.id} className="flex items-center justify-between gap-3">
                         <span>{c.label}</span>
                         <span className="flex items-center gap-3">
-                          {chargeMoney(c.amount)}
+                          {chargeMoney(c)}
                           <form action={wakilniChargeUnpaidAction}><input type="hidden" name="id" value={c.id} /><button className="text-xs text-ink-3 underline hover:text-bad">Undo</button></form>
                         </span>
                       </li>
