@@ -66,7 +66,7 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
         <legend className="text-sm font-semibold">Where did it come from?</legend>
         {inShop && <p className="mt-1 text-sm text-ink-3">Someone bought it at the shop: no delivery, and it&apos;s saved as done and paid.</p>}
         <div className="mt-2 flex flex-wrap gap-2">
-          {ORDER_SOURCES.filter((s) => s !== "website").map((s) => (
+          {ORDER_SOURCES.map((s) => (
             <button
               type="button"
               key={s}
