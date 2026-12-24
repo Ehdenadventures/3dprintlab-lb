@@ -7,11 +7,10 @@ export const defaultWakilniFee = () => {
 };
 
 /**
- * The default fee for one order. Wakilni's cashbox of 20 Dec 2026 charged $5 on orders from 17 and 18 Dec,
- * so every order uses the current fee.
+ * The default fee for one order: Wakilni's fee ($5, as on its cashbox of 20 Dec 2026), or the order's own delivery
+ * fee when that is higher (a bigger or farther delivery the customer paid more for, e.g. $12).
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const defaultFeeFor = (_o: Order) => defaultWakilniFee();
+export const defaultFeeFor = (o: Order) => Math.max(defaultWakilniFee(), Number(o.delivery_fee) || 0);
 
 /**
  * Delivered by Wakilni: marked so, or not marked as delivered by hand and either sent to Wakilni or delivered
