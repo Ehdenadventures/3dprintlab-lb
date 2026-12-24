@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useColour } from "./ColourContext";
 import type { Media } from "@/lib/types";
 import { CubeIcon } from "./Icons";
@@ -12,13 +12,18 @@ export default function ProductMedia({ media: all, name, colourImages = {}, colo
   const media = all.filter((m) => m.type !== "model");
   const model = all.find((m) => m.type === "model")?.url;
   const picked = useColour()?.colour ?? "";
-  const start = Math.max(0, media.findIndex((x) => x.url === colourImages[picked]));
+  // The page always opens on the first photo (the cover chosen in the admin), even when the colour
+  // picked by default has its own photo. That photo shows once the customer picks a colour.
+  const start = 0;
   const [i, setI] = useState(start);
   // No photos but a 3D file: open on the 3D view.
   const [show3d, setShow3d] = useState(!media.length && !!model);
   // When the customer picks a colour that has its own photo, show that photo (the 3D view repaints itself instead).
   const target = colourImages[picked];
+  const first = useRef<string | undefined>(target);
   useEffect(() => {
+    if (target === first.current) return;
+    first.current = undefined;
     const j = media.findIndex((x) => x.url === target);
     if (j >= 0) setI(j);
     // eslint-disable-next-line react-hooks/exhaustive-deps
