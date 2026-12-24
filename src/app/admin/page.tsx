@@ -70,9 +70,9 @@ function printList(orders: Order[]) {
   return [...rows.values()].sort((a, b) => b.qty - a.qty || a.label.localeCompare(b.label));
 }
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; added?: string }> }) {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string; added?: string; edited?: string }> }) {
   await requireAdmin();
-  const { tab: tabKey, added } = await searchParams;
+  const { tab: tabKey, added, edited } = await searchParams;
   const [orders, others] = await Promise.all([getOrders(), getOtherDeliveries()]);
   const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
   const shown = orders.filter((o) => (tab.statuses as readonly string[]).includes(o.status));
@@ -99,6 +99,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </div>
         </div>
         {added && <p className="mt-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">Order #{added} added.</p>}
+        {edited && <p className="mt-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">Order #{edited} saved.</p>}
         {needsSql && (
           <p className="mt-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">
             One step left for order tracking: run <b>supabase/migrations/007_order_tracking.sql</b> once in Supabase → SQL Editor. Until then the new stages can&apos;t be saved and the order source goes into the note.
@@ -137,7 +138,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           {shown.map((o) => {
             const next = NEXT[o.status] ?? [];
             return (
-              <article key={o.id} className="rounded-2xl border border-line bg-surface p-4">
+              <article key={o.id} id={`order-${o.number}`} className="scroll-mt-4 rounded-2xl border border-line bg-surface p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-bold">
@@ -197,6 +198,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </li>
                   ))}
                 </ul>
+                <Link href={`/admin/orders/${o.id}/edit`} className="mt-2 inline-block text-sm text-ink-2 underline">Edit items or details</Link>
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
                   <span className="text-ink-2">Wakilni: <b>{o.delivery_status.replace("_", " ")}</b>{o.delivery_ref && ` · ${o.delivery_ref}`}</span>
                   {o.delivery_error && <span className="text-bad">{o.delivery_error}</span>}

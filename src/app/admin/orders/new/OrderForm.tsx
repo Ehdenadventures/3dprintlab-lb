@@ -2,28 +2,53 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { addOrderAction, type ManualOrderInput } from "../../actions";
+import { addOrderAction, editOrderAction, type ManualOrderInput } from "../../actions";
 import { ORDER_SOURCES, SOURCE_LABEL } from "@/lib/types";
 
 type Opt = { name: string; extra: number };
 type P = { id: string; name: string; price: number; colours: Opt[]; materials: Opt[]; sizes: { name: string; price: number }[] };
-type Line = ManualOrderInput["items"][number] & { key: number };
+type Line = ManualOrderInput["items"][number] & { key: number; /** Where this line was in the order being edited. */ orig?: number };
+
+/** The order being changed, when the form edits one instead of adding one. */
+export type EditingOrder = {
+  id: string;
+  number: number;
+  source: string;
+  name: string;
+  phone: string;
+  city: string;
+  address: string;
+  notes: string;
+  delivery_fee: number;
+  items: (ManualOrderInput["items"][number] & { printed?: boolean })[];
+  /** Already handed to Wakilni, so it collects the amount it was given then. */
+  withWakilni: boolean;
+  status: string;
+};
 
 let nextKey = 1;
 const blank = (): Line => ({ key: nextKey++, product_id: "", name: "", qty: 1, price: NaN, colour: "", material: "", size: "", personalization: "" });
 const round = (n: number) => Math.round(n * 100) / 100;
 
-export default function OrderForm({ products, deliveryFee, initialSource = "whatsapp" }: { products: P[]; deliveryFee: number; initialSource?: string }) {
+export default function OrderForm({ products, deliveryFee, initialSource = "whatsapp", order }: { products: P[]; deliveryFee: number; initialSource?: string; order?: EditingOrder }) {
   const router = useRouter();
-  const [source, setSource] = useState<string>(initialSource);
+  const [source, setSource] = useState<string>(order?.source ?? initialSource);
   const inShop = source === "shop";
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [city, setCity] = useState("");
-  const [address, setAddress] = useState("");
-  const [notes, setNotes] = useState("");
-  const [fee, setFee] = useState(String(deliveryFee));
-  const [lines, setLines] = useState<Line[]>([blank()]);
+  const [name, setName] = useState(order?.name ?? "");
+  const [phone, setPhone] = useState(order?.phone ?? "");
+  const [city, setCity] = useState(order?.city ?? "");
+  const [address, setAddress] = useState(order?.address ?? "");
+  const [notes, setNotes] = useState(order?.notes ?? "");
+  const [fee, setFee] = useState(String(order?.delivery_fee ?? deliveryFee));
+  // When editing, each line keeps the price it was sold at until something about it is changed.
+  const [lines, setLines] = useState<Line[]>(() =>
+    order?.items.length
+      ? order.items.map((i, n) => {
+          const known = products.some((p) => p.id === i.product_id);
+          return { ...i, product_id: known ? i.product_id : "", colour: i.colour ?? "", material: i.material ?? "", size: i.size ?? "", key: nextKey++, orig: n };
+        })
+      : [blank()],
+  );
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
 
@@ -47,11 +72,13 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
       .filter((l) => l.product_id || l.name.trim())
       .map((l) => ({
         product_id: l.product_id, name: l.name, qty: l.qty, price: priceOf(l),
-        colour: l.colour, material: l.material, size: l.size, personalization: l.personalization,
+        colour: l.colour, material: l.material, size: l.size, personalization: l.personalization, orig: l.orig,
       }));
     start(async () => {
-      const r = await addOrderAction({ source, name, phone, city, address, notes, delivery_fee: inShop ? 0 : Number(fee) || 0, items });
+      const input = { source, name, phone, city, address, notes, delivery_fee: inShop ? 0 : Number(fee) || 0, items };
+      const r = order ? await editOrderAction(order.id, input) : await addOrderAction(input);
       if (r.error) setError(r.error);
+      else if (order) router.push(inShop ? `/admin/sales?edited=${r.number}` : `/admin?tab=all&edited=${r.number}#order-${r.number}`);
       else router.push(inShop ? `/admin/sales?added=${r.number}` : `/admin?tab=new&added=${r.number}`);
     });
   }
@@ -59,11 +86,18 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
   return (
     <form onSubmit={submit} className="space-y-5">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{inShop ? "Shop sale" : "Add order"}</h1>
-        <Link href="/admin" className="text-sm text-ink-2 underline">Back to orders</Link>
+        <h1 className="text-2xl font-bold">{order ? `Edit ${inShop ? "sale" : "order"} #${order.number}` : inShop ? "Shop sale" : "Add order"}</h1>
+        <Link href={inShop && order ? "/admin/sales" : "/admin"} className="text-sm text-ink-2 underline">{inShop && order ? "Back to sales" : "Back to orders"}</Link>
       </div>
 
-      <fieldset>
+      {order?.withWakilni && (
+        <p className="rounded-xl border border-line bg-[#f59e0b]/15 px-4 py-3 text-sm">
+          This order is already with Wakilni. If the total changes, tell Wakilni the new amount to collect.
+        </p>
+      )}
+      {order?.status === "cancelled" && <p className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">This order is cancelled, so changing it doesn&apos;t touch your stock.</p>}
+
+      {!order && <fieldset>
         <legend className="text-sm font-semibold">Where did it come from?</legend>
         {inShop && <p className="mt-1 text-sm text-ink-3">Someone bought it at the shop: no delivery, and it&apos;s saved as done and paid.</p>}
         <div className="mt-2 flex flex-wrap gap-2">
@@ -78,7 +112,7 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
             </button>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">Customer name{inShop ? " (optional)" : " *"}
@@ -154,6 +188,7 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
                 )}
                 <input className="input w-full" value={l.personalization} onChange={(e) => set(l.key, { personalization: e.target.value })} placeholder="Name to print (optional)" />
               </div>
+              {l.orig !== undefined && order?.items[l.orig]?.printed && <p className="mt-2 text-xs text-ink-3">✓ Already printed. Stays ticked unless you change this item or raise its quantity.</p>}
               {lines.length > 1 && (
                 <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="mt-2 text-sm text-ink-3 underline hover:text-bad">Remove item</button>
               )}
@@ -177,7 +212,7 @@ export default function OrderForm({ products, deliveryFee, initialSource = "what
       {error && <p className="text-sm text-bad">{error}</p>}
       <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
         <p className="text-lg font-bold">Total ${total}</p>
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : inShop ? "Save sale" : "Save order"}</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : order ? "Save changes" : inShop ? "Save sale" : "Save order"}</button>
       </div>
     </form>
   );

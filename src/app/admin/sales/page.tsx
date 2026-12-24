@@ -87,9 +87,9 @@ function totals(orders: Order[], c: Costs) {
   };
 }
 
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ p?: string; added?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ p?: string; added?: string; edited?: string }> }) {
   await requireAdmin();
-  const { p, added } = await searchParams;
+  const { p, added, edited } = await searchParams;
   const [orders, product, order, other] = await Promise.all([getOrders(), getProductCosts(), getOrderCosts(), getOtherDeliveries()]);
   const all: WithOther[] = orders.map((o) => ({ ...o, other: other[o.id] }));
   const costs: Costs = { product, order };
@@ -125,6 +125,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           <Link href="/admin/orders/new?source=shop" className="btn btn-primary">+ Shop sale</Link>
         </div>
         {added && <p className="mt-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">Shop sale #{added} added.</p>}
+        {edited && <p className="mt-3 rounded-xl border border-line bg-accent-soft px-4 py-3 text-sm">Sale #{edited} saved.</p>}
 
         <nav className="mt-4 flex gap-1 overflow-x-auto border-b border-line pb-px">
           {list.map((x) => (
@@ -227,6 +228,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                     <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-2">{channelOf(o) === "other" && otherOf(o)!.company ? `Delivered by ${otherOf(o)!.company}` : CHANNELS.find((c) => c.key === channelOf(o))!.label}</span>
                     <br />
                     <span className="text-ink-3">{day(o.created_at)} · {o.items.map((i) => `${i.qty} × ${i.name}${i.size ? ` (${i.size})` : ""}`).join(", ")}</span>
+                    {" "}<Link href={`/admin/orders/${o.id}/edit`} className="text-xs text-ink-2 underline">Edit</Link>
                   </span>
                   <span className="flex flex-wrap items-center justify-end gap-3">
                     <span className="text-right">

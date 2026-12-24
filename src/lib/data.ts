@@ -321,7 +321,7 @@ export async function getOrder(id: string): Promise<Order | null> {
 
 export async function updateOrder(
   id: string,
-  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items" | "courier" | "wakilni_fee" | "wakilni_paid_at" | "delivery_fee" | "total">>,
+  patch: Partial<Pick<Order, "status" | "delivery_status" | "delivery_ref" | "delivery_error" | "items" | "courier" | "wakilni_fee" | "wakilni_paid_at" | "delivery_fee" | "total" | "subtotal" | "customer_name" | "phone" | "city" | "address" | "notes">>,
 ) {
   const s = db();
   if (!s) {
