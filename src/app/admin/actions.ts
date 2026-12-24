@@ -290,26 +290,22 @@ export type ManualOrderInput = {
   notes: string;
   delivery_fee: number;
   /** product_id empty = a custom line typed by hand. */
-  items: { product_id: string; name: string; qty: number; price: number; colour: string; material: string; size?: string; personalization: string }[];
+  items: { product_id: string; name: string; qty: number; price: number; colour: string; material: string; size?: string; personalization: string; /** When editing: where this line was in the order. */ orig?: number }[];
 };
 
-/** An order taken on WhatsApp, Instagram, Facebook or in person, typed in by hand. */
-export async function addOrderAction(input: ManualOrderInput): Promise<{ error?: string; number?: number }> {
-  await requireAdmin();
-  const t = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
-  const source = (ORDER_SOURCES as readonly string[]).includes(input.source) ? (input.source as OrderSource) : "other";
-  const inShop = source === "shop";
-  const name = t(input.name, 80) || (inShop ? "Shop customer" : "");
-  if (!name) return { error: "Add the customer's name." };
+const clip = (s: unknown, max: number) => String(s ?? "").trim().slice(0, max);
+
+/** Turns the lines typed in the order form into order items (catalogue price unless one was typed). */
+async function cleanItems(lines: ManualOrderInput["items"]): Promise<OrderItem[]> {
   const items: OrderItem[] = [];
-  for (const it of (input.items ?? []).slice(0, 50)) {
+  for (const it of (lines ?? []).slice(0, 50)) {
     const qty = Math.max(1, Math.min(999, Math.floor(Number(it.qty) || 1)));
-    const colour = t(it.colour, 40);
-    const material = t(it.material, 40);
-    const size = t(it.size, 40);
-    const personalization = t(it.personalization, 60);
+    const colour = clip(it.colour, 40);
+    const material = clip(it.material, 40);
+    const size = clip(it.size, 40);
+    const personalization = clip(it.personalization, 60);
     const p = it.product_id ? await getProductById(String(it.product_id)) : null;
-    const label = p?.name ?? t(it.name, 120);
+    const label = p?.name ?? clip(it.name, 120);
     if (!label) continue;
     const typed = Number(it.price);
     const price = Math.max(0, Math.round((Number.isFinite(typed) && String(it.price) !== "" ? typed : p ? unitPrice(p, colour, material, size) : 0) * 100) / 100);
@@ -318,6 +314,21 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
       ...(colour ? { colour } : {}), ...(material ? { material } : {}), ...(size ? { size } : {}),
     });
   }
+  return items;
+}
+
+const outOfStockMessage = (e: OutOfStockError) =>
+  `Only ${e.left} left of "${e.productName}" in stock. Lower the quantity, or raise the stock in Products.`;
+
+/** An order taken on WhatsApp, Instagram, Facebook or in person, typed in by hand. */
+export async function addOrderAction(input: ManualOrderInput): Promise<{ error?: string; number?: number }> {
+  await requireAdmin();
+  const t = clip;
+  const source = (ORDER_SOURCES as readonly string[]).includes(input.source) ? (input.source as OrderSource) : "other";
+  const inShop = source === "shop";
+  const name = t(input.name, 80) || (inShop ? "Shop customer" : "");
+  if (!name) return { error: "Add the customer's name." };
+  const items = await cleanItems(input.items);
   if (!items.length) return { error: "Add at least one item." };
   const subtotal = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;
   // A sale in the shop has no delivery and is done the moment it's paid.
@@ -325,7 +336,7 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
   try {
     await takeStock(items);
   } catch (e) {
-    if (e instanceof OutOfStockError) return { error: `Only ${e.left} left of "${e.productName}" in stock. Lower the quantity, or raise the stock in Products.` };
+    if (e instanceof OutOfStockError) return { error: outOfStockMessage(e) };
     return { error: (e as Error).message };
   }
   try {
@@ -340,6 +351,67 @@ export async function addOrderAction(input: ManualOrderInput): Promise<{ error?:
     await returnStock(items).catch(() => {});
     return { error: (e as Error).message };
   }
+}
+
+/**
+ * Changes an order after it was added: its items (add, remove, change qty, size, colour, price), the customer's
+ * details, the delivery fee and the note. Stock follows the change, and the total (so the Wakilni wallet and
+ * the Sales page) is worked out again. A line stays ticked as printed if it's the same item and not more of it.
+ */
+export async function editOrderAction(id: string, input: ManualOrderInput): Promise<{ error?: string; number?: number }> {
+  await requireAdmin();
+  const o = await getOrder(String(id));
+  if (!o) return { error: "This order is gone." };
+  const inShop = o.source === "shop";
+  const name = clip(input.name, 80) || (inShop ? "Shop customer" : "");
+  if (!name) return { error: "Add the customer's name." };
+  const lines = (input.items ?? []).slice(0, 50);
+  const cleaned = await cleanItems(lines);
+  if (!cleaned.length) return { error: "An order needs at least one item. To drop the whole order, set it to Cancelled." };
+  // Match each kept line to the line it was, to keep its printed tick.
+  const kept = lines.filter((l) => (l.product_id || clip(l.name, 120)));
+  const same = (a: OrderItem, b: OrderItem) =>
+    a.product_id === b.product_id && a.name === b.name && (a.size ?? "") === (b.size ?? "") && (a.colour ?? "") === (b.colour ?? "") &&
+    (a.material ?? "") === (b.material ?? "") && a.personalization === b.personalization;
+  const items = cleaned.map((it, n) => {
+    const was = typeof kept[n]?.orig === "number" ? o.items[kept[n].orig!] : undefined;
+    return was?.printed && same(it, was) && it.qty <= was.qty ? { ...it, printed: true } : it;
+  });
+  const subtotal = Math.round(items.reduce((a, i) => a + i.price * i.qty, 0) * 100) / 100;
+  const delivery_fee = inShop ? 0 : Math.max(0, Math.round((Number(input.delivery_fee) || 0) * 100) / 100);
+  // Stock: put the old items back and take the new ones (a cancelled order holds no stock).
+  if (o.status !== "cancelled") {
+    await returnStock(o.items);
+    try {
+      await takeStock(items);
+    } catch (e) {
+      await takeStock(o.items).catch(() => {});
+      if (e instanceof OutOfStockError) return { error: outOfStockMessage(e) };
+      return { error: (e as Error).message };
+    }
+  }
+  const done = items.filter((i) => i.printed).length;
+  let status = o.status;
+  if (o.status === "printed" && done < items.length) status = "printing";
+  else if (o.status === "printing" && done === items.length) status = "printed";
+  try {
+    await updateOrder(o.id, {
+      customer_name: name, phone: clip(input.phone, 40), notes: clip(input.notes, 500),
+      ...(inShop ? {} : { city: clip(input.city, 80), address: clip(input.address, 300) }),
+      items, subtotal, delivery_fee, total: Math.round((subtotal + delivery_fee) * 100) / 100,
+      ...(status !== o.status ? { status } : {}),
+    });
+  } catch (e) {
+    if (o.status !== "cancelled") {
+      await returnStock(items).catch(() => {});
+      await takeStock(o.items).catch(() => {});
+    }
+    return { error: (e as Error).message };
+  }
+  refreshShop();
+  revalidatePath("/admin/sales");
+  revalidatePath("/admin/wakilni");
+  return { number: o.number };
 }
 
 export async function deleteOrderAction(fd: FormData) {
