@@ -59,7 +59,7 @@ export default async function WakilniWalletPage() {
       <AdminNav active="wakilni" />
       <main className="mx-auto max-w-4xl px-4 py-6">
         <h1 className="text-2xl font-bold">Wakilni wallet</h1>
-        <p className="text-sm text-ink-3">Cash Wakilni collected from your customers, minus what Wakilni keeps per delivery ({money(defaultWakilniFee())} all over Lebanon, as in Wakilni&apos;s contract, unless you change it on an order), minus other charges on its cashbox.</p>
+        <p className="text-sm text-ink-3">Cash Wakilni collected from your customers, minus what Wakilni keeps per delivery ({money(defaultWakilniFee())} all over Lebanon, as in Wakilni&apos;s contract, or the order&apos;s own delivery fee when that is higher, unless you change it on an order), minus other charges on its cashbox.</p>
 
         {needsSql && (
           <p className="mt-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">
