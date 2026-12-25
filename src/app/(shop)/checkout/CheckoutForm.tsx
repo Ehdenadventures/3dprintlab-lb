@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 import FreeDeliveryNote from "@/components/FreeDeliveryNote";
 import { deliveryFeeFor } from "@/lib/site";
+import { savedSource } from "@/lib/visitSource";
 import { placeOrder } from "./actions";
 
 const money = (n: number) => `$${(Math.round(n * 100) / 100).toFixed(2).replace(/\.00$/, "")}`;
@@ -34,6 +35,7 @@ export default function CheckoutForm() {
         city: String(fd.get("city")),
         address: String(fd.get("address")),
         notes: String(fd.get("notes") ?? ""),
+        source: savedSource(),
         items: lines.map((l) => ({ productId: l.productId, qty: l.qty, personalization: l.personalization, colour: l.colour, material: l.material, size: l.size })),
       });
       if (!res.ok) return setError(res.error);

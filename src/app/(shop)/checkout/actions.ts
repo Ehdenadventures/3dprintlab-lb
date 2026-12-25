@@ -14,6 +14,8 @@ export type CheckoutInput = {
   city: string;
   address: string;
   notes: string;
+  /** Set when the visitor came from an Instagram or Facebook post. */
+  source?: "instagram" | "facebook";
   items: { productId: string; qty: number; personalization: string; colour?: string; material?: string; size?: string }[];
 };
 
@@ -27,6 +29,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   const city = clean(input.city, 80);
   const address = clean(input.address, 300);
   const notes = clean(input.notes, 500);
+  const source = input.source === "instagram" || input.source === "facebook" ? input.source : "website";
   if (!name || !phone || !city || !address) return { ok: false, error: "Please fill in your name, phone, area and address." };
   if (phone.replace(/\D/g, "").length < 7) return { ok: false, error: "Please check your phone number." };
   if (!Array.isArray(input.items) || !input.items.length || input.items.length > 50) return { ok: false, error: "Your cart is empty." };
@@ -84,7 +87,7 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
   }
 
   try {
-    const order = await createOrder({ customer_name: name, phone, city, address, notes, items, subtotal, delivery_fee, total });
+    const order = await createOrder({ customer_name: name, phone, city, address, notes, items, subtotal, delivery_fee, total, source });
     if (wakilniAutoSend()) {
       try {
         const ref = await sendToWakilni(order);
