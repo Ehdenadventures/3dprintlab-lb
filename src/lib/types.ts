@@ -90,6 +90,8 @@ export type Post = {
   title: string;
   caption: string;
   image: string;
+  /** Cover picture shown instead of a video's first frame (kept in settings, key post_covers). */
+  cover?: string;
   product_ids: string[];
   active: boolean;
   created_at: string;

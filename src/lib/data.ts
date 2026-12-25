@@ -368,6 +368,8 @@ export async function getPosts(opts: { includeHidden?: boolean } = {}): Promise<
     fail(error);
     rows = (data ?? []).map(normalizePost);
   }
+  const covers = await getPostCovers();
+  for (const r of rows) if (covers[r.id]) r.cover = covers[r.id];
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
   // The order set in admin > Instagram posts. Posts not in it yet (new ones) go first, newest first.
   const order = await getPostOrder();
@@ -387,6 +389,24 @@ const cleanPostOrder = (raw: unknown): string[] =>
 
 const getPostOrder = async () => cleanPostOrder(await getSetting("post_order"));
 
+const isUrl = (v: unknown): v is string => typeof v === "string" && /^https?:\/\//.test(v) && v.length < 1000;
+
+/** Cover pictures for video posts, by post id. Kept in settings so the posts table needs no new column. */
+async function getPostCovers(): Promise<Record<string, string>> {
+  const raw = await getSetting("post_covers");
+  const out: Record<string, string> = {};
+  if (raw && typeof raw === "object") for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (isUrl(v)) out[k.slice(0, 64)] = v;
+  return out;
+}
+
+async function setPostCover(id: string, cover: string | undefined) {
+  const covers = await getPostCovers();
+  if (isUrl(cover)) covers[id] = cover;
+  else if (covers[id]) delete covers[id];
+  else return;
+  await saveSetting("post_covers", covers);
+}
+
 /** Moves a post one place up (-1) or down (+1) on the /ig page. */
 export async function movePost(id: string, dir: -1 | 1) {
   const ids = (await getPosts({ includeHidden: true })).map((p) => p.id);
@@ -405,26 +425,34 @@ export async function getPostById(id: string) {
   return (await getPosts({ includeHidden: true })).find((p) => p.id === id) ?? null;
 }
 
-export type PostInput = Pick<Post, "title" | "caption" | "image" | "product_ids" | "active"> & { id?: string };
+export type PostInput = Pick<Post, "title" | "caption" | "image" | "product_ids" | "active"> & { id?: string; cover?: string };
 
-export async function savePost(p: PostInput) {
+export async function savePost({ cover, ...p }: PostInput) {
   const s = db();
   if (!s) {
     const d = demo();
     const i = d.posts.findIndex((x) => x.id === p.id);
-    if (i >= 0) d.posts[i] = { ...d.posts[i], ...p, id: d.posts[i].id };
+    const id = i >= 0 ? d.posts[i].id : crypto.randomUUID();
+    if (i >= 0) d.posts[i] = { ...d.posts[i], ...p, id };
     else
       d.posts.push({
         ...p,
-        id: crypto.randomUUID(),
+        id,
         number: d.posts.reduce((m, x) => Math.max(m, x.number), 0) + 1,
         created_at: new Date().toISOString(),
       });
+    await setPostCover(id, cover);
     return;
   }
   const { id, ...rest } = p;
-  const { error } = id ? await s.from("posts").update(rest).eq("id", id) : await s.from("posts").insert(rest);
-  fail(error);
+  let savedId = id;
+  if (id) fail((await s.from("posts").update(rest).eq("id", id)).error);
+  else {
+    const { data, error } = await s.from("posts").insert(rest).select("id").single();
+    fail(error);
+    savedId = String(data?.id ?? "");
+  }
+  if (savedId) await setPostCover(savedId, cover);
 }
 
 export async function deletePost(id: string) {
@@ -435,6 +463,7 @@ export async function deletePost(id: string) {
   }
   const { error } = await s.from("posts").delete().eq("id", id);
   fail(error);
+  await setPostCover(id, undefined);
 }
 
 /* ---------------- site settings ---------------- */

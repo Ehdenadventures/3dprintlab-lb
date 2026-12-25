@@ -37,7 +37,7 @@ export default async function PostsAdmin() {
           {posts.map((p, i) => (
             <div key={p.id} className="overflow-hidden rounded-2xl border border-line bg-surface">
               <Link href={`/admin/posts/${p.id}`} className="block aspect-square bg-surface-2">
-                {p.image && <PostMedia src={p.image} alt="" lazy still sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="h-full w-full object-cover" />}
+                {p.image && <PostMedia src={p.image} poster={p.cover} alt="" lazy still sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="h-full w-full object-cover" />}
               </Link>
               <div className="space-y-1 p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">

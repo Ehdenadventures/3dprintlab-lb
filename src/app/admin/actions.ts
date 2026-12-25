@@ -155,7 +155,7 @@ export async function savePostAction(p: PostInput): Promise<{ error?: string }> 
   try {
     await savePost({
       id: p.id, title: String(p.title ?? "").trim().slice(0, 120), caption: String(p.caption ?? "").trim().slice(0, 2200),
-      image: p.image, product_ids, active: !!p.active,
+      image: p.image, cover: /^https?:\/\//.test(String(p.cover ?? "")) ? String(p.cover) : undefined, product_ids, active: !!p.active,
     });
   } catch (e) {
     return { error: (e as Error).message };
