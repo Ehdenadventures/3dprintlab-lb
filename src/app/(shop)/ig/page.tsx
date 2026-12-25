@@ -26,6 +26,7 @@ export default async function InstagramShop() {
       return {
         id: post.id,
         image: post.image,
+        cover: post.cover,
         title: post.title || one?.name || "Shop this post",
         sub: one ? priceLabel(one) : `${items.length} items`,
         href: one ? `/p/${one.slug}` : `/ig/${post.number}`,
@@ -61,7 +62,7 @@ export default async function InstagramShop() {
           {cards.map((c) => (
             <Link key={c.id} href={c.href} className="group overflow-hidden rounded-2xl border border-line bg-surface transition hover:border-ink-3">
               <div className="aspect-[4/5] overflow-hidden bg-surface-2">
-                <PostMedia src={c.image} alt={c.title} lazy still sizes="(min-width: 640px) 280px, 50vw" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                <PostMedia src={c.image} poster={c.cover} alt={c.title} lazy still sizes="(min-width: 640px) 280px, 50vw" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               </div>
               <div className="p-3">
                 <p className="line-clamp-2 font-semibold leading-snug">{c.title}</p>

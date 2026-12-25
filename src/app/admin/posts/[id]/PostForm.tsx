@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import type { Post } from "@/lib/types";
-import PostMedia from "@/components/PostMedia";
+import PostMedia, { isVideoUrl } from "@/components/PostMedia";
 import { createUploadUrl, deletePostAction, savePostAction } from "../../actions";
 
 type P = { id: string; name: string; image?: string; active: boolean };
@@ -13,6 +13,8 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
   const [caption, setCaption] = useState(post?.caption ?? "");
   const [image, setImage] = useState(post?.image ?? "");
   const [url, setUrl] = useState("");
+  const [cover, setCover] = useState(post?.cover ?? "");
+  const [coverUrl, setCoverUrl] = useState("");
   const [picked, setPicked] = useState<string[]>(post?.product_ids ?? []);
   const [active, setActive] = useState(post?.active ?? true);
   const [q, setQ] = useState("");
@@ -23,7 +25,7 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const matches = products.filter((p) => !picked.includes(p.id) && p.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 40);
 
-  async function upload(file: File | undefined) {
+  async function upload(file: File | undefined, set: (u: string) => void = setImage) {
     if (!file) return;
     setError("");
     if (file.size > 50 * 1024 * 1024) { setError(`${file.name} is over 50 MB. Export the video smaller (1080p is plenty) and try again.`); return; }
@@ -36,7 +38,7 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
     body.append("", file);
     const put = await fetch(res.uploadUrl, { method: "PUT", body, headers: { "x-upsert": "false" } });
     if (!put.ok) setError(put.status === 413 ? `${file.name} is too big for the storage. Export it smaller and try again.` : `Upload failed (${put.status}).`);
-    else setImage(res.publicUrl);
+    else set(res.publicUrl);
     setBusy("");
   }
 
@@ -53,7 +55,7 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
     e.preventDefault();
     setError("");
     start(async () => {
-      const res = await savePostAction({ id: post?.id, title, caption, image, product_ids: picked, active });
+      const res = await savePostAction({ id: post?.id, title, caption, image, cover: isVideoUrl(image) ? cover : "", product_ids: picked, active });
       if (res?.error) setError(res.error);
     });
   }
@@ -70,7 +72,7 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
         <p className="mb-3 text-xs text-ink-3">Use the same picture or Reel video you post on Instagram (for a carousel, the first slide). A video plays silently on the website. Up to 50 MB; MP4 works best.</p>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div className="aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-line bg-surface-2">
-            {image ? <PostMedia src={image} alt="" className="h-full w-full object-cover" /> : <div className="layers h-full w-full" />}
+            {image ? <PostMedia src={image} poster={cover || undefined} alt="" className="h-full w-full object-cover" /> : <div className="layers h-full w-full" />}
           </div>
           <div className="flex flex-1 flex-col gap-2">
             {uploads && (
@@ -86,6 +88,28 @@ export default function PostForm({ post, products, uploads }: { post: Post | nul
             {busy && <p className="text-sm text-ink-2">{busy}</p>}
           </div>
         </div>
+        {isVideoUrl(image) && (
+          <div className="mt-4 flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-start">
+            <div className="aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-line bg-surface-2">
+              {cover ? <PostMedia src={cover} alt="" className="h-full w-full object-cover" /> : <div className="layers h-full w-full" />}
+            </div>
+            <div className="flex flex-1 flex-col gap-2">
+              <p className="text-sm font-semibold">Cover picture for the video</p>
+              <p className="text-xs text-ink-3">Shown on the Instagram page of the website instead of the video&apos;s first frame. Use the same cover as the Reel.</p>
+              {uploads && (
+                <label className="btn cursor-pointer">
+                  {cover ? "Change cover picture" : "Upload cover picture"}
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => { upload(e.target.files?.[0], setCover); e.target.value = ""; }} />
+                </label>
+              )}
+              <div className="flex gap-2">
+                <input className="input flex-1" placeholder="...or paste an image URL" value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} />
+                <button type="button" className="btn" onClick={() => { if (/^https?:\/\//.test(coverUrl)) { setCover(coverUrl); setCoverUrl(""); } }}>Use</button>
+              </div>
+              {cover && <button type="button" className="self-start text-sm text-bad" onClick={() => setCover("")}>Remove cover</button>}
+            </div>
+          </div>
+        )}
       </fieldset>
 
       <fieldset className="rounded-2xl border border-line bg-surface p-4">
